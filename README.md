@@ -1,14 +1,25 @@
 # Medivac Militia
 
-A VR light-gun rail shooter. You ride with an armed rescue squad through Neo Kowloon Arc, a sun-bleached megacity, from a desert motel to Arc Tower. Gunmen pop out from cover. Shoot them before their lock-on ring closes, and get the civilians out alive.
+A VR light-gun rail shooter. You ride with an armed medical rescue squad through Neo Kowloon Arc, a sun-bleached megacity, from a desert motel to Arc Tower. Hold the line behind cover, beat the clock and get the civilians out alive.
 
 ## Play
-- **Quest (VR):** open the GitHub Pages link in the Meta Quest Browser and press **ENTER VR**. Each controller is a gun. The trigger fires. Squeeze grip or point at the floor to reload.
-- **Desktop:** click **PLAY ON DESKTOP**. Aim with the mouse and click to fire. Right-click or R reloads, M toggles music, Esc returns to the menu.
+- **Quest (VR):** open the GitHub Pages link in the Meta Quest Browser and press **ENTER VR**. Your right hand is the gun and your left hand holds a riot shield (swap hands in the headset menu). The trigger fires. Squeeze grip or point at the floor to reload. Physically crouch behind the barricade to duck: you can't be hit, and your pistol reloads.
+- **Desktop:** pick a mission and click **PLAY ON DESKTOP**. Mouse aims, click fires, R reloads, hold **Space** to duck, hold **Shift** to raise the shield, M toggles music, Esc opens the menu.
 
-## Scoring
-- Gunman: body 100, headshot 300, Justice Shot (hit their weapon) 500, multiplied by your combo
-- Civilian rescued: +200. Shoot one and you lose 1,000 points and a life
-- A clean stop clears for a PERFECT bonus. The boss is HEX-9 Enforcer: aim for the core.
+## Missions
+1. **Dune Rest Extraction** (morning): clear the desert motel. Boss: GRISTLE.
+2. **Skyway Lockdown** (noon): fight along the elevated highway. Boss: WASP QUEEN, a heavy drone.
+3. **Market Street Triage** (golden hour): civilians everywhere, watch your fire. Boss: KIKO BOOM, a grenadier.
+4. **Rooftop Relay** (sunset): snipers on the rooftops. Boss: KESTREL, who changes perch.
+5. **Arc Tower Siege** (dusk): everything at once. Boss: HEX-9 ENFORCER.
+
+## Enemies
+Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, snipers with laser sights, drones and grenadiers. Grenades can be shot out of the air. An enemy with a red **!** is lining up a danger shot that always hits: duck or block it with the shield.
+
+## Arcade rules
+- Each area has a countdown. Run out and you lose a life. Leftover seconds become bonus points.
+- Shoot weapon crates for an SMG, shotgun or rail gun. You go back to the pistol when it runs dry.
+- The shield blocks bullets and grenades, but it cracks if it takes too much and needs a few seconds to recover.
+- Scoring: body 100, headshot +200, Justice Shot (hit their weapon) 500, all multiplied by combo. Shooting a civilian costs 1,000 and a life. A clean area gives a PERFECT bonus.
 
 Built with Three.js and WebXR. One HTML file, no build step.
