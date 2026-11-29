@@ -13,6 +13,14 @@ A VR light-gun rail shooter. You ride with an armed medical rescue squad through
 4. **Rooftop Relay** (sunset): snipers on the rooftops. Boss: KESTREL, who changes perch.
 5. **Arc Tower Siege** (dusk): everything at once. Boss: HEX-9 ENFORCER.
 
+## Tower Run (roguelike)
+Fight up 20 floors of Halcyon Stack, a locked-down residential tower built around an open central shaft, to get a wounded witness to the medivac on the roof.
+- **One run, 3 lives, no continues.** Your best floor and score are saved.
+- **Pick your route between floors** by shooting a sign: **Balcony** (crossfire over the shaft, guaranteed weapon crate), **Flats** (close quarters, rescues pay double), **Service Hall** (rushers up close, double time bonus) or sometimes the **Lift** (skip a floor, but you step out into an elite ambush and get no perk).
+- **Floor events:** blackout (lit only by red emergency lights), lockdown (shorter timer, bigger bonus) or a sniper nest across the shaft.
+- **Perks** every other floor and after each boss: medkit, extended mag, riot plating, comms relay (+time), trauma vest, speed loader, hollow points, scavenger and steady nerves. They stack for the whole run.
+- **Bosses:** a Kilnborn lieutenant on floors 5, 10 and 15, in a random order each run, and the Kiln King on floor 20.
+
 ## Enemies
 Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, snipers with laser sights, drones and grenadiers. Grenades can be shot out of the air. An enemy with a red **!** is lining up a danger shot that always hits: duck or block it with the shield.
 
