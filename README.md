@@ -34,7 +34,7 @@ Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, 
 
 ## Arcade rules
 - Each area has a countdown. Run out and you lose a life. Leftover seconds become bonus points.
-- Shoot weapon crates for an SMG, shotgun or rail gun. You go back to the pistol when it runs dry.
+- **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Each one has its own ammo icons on the HUD, and you go back to the pistol when it runs dry.
 - The shield blocks bullets and grenades, but it cracks if it takes too much and needs a few seconds to recover.
 - Scoring: body 100, headshot +200, Justice Shot (hit their weapon) 500, all multiplied by combo. Shooting a civilian costs 1,000 and a life. A clean area gives a PERFECT bonus.
 
