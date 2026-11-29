@@ -16,7 +16,9 @@ A VR light-gun rail shooter. You ride with an armed medical rescue squad through
 ## Tower Run (roguelike)
 Fight up 20 floors of Halcyon Stack, a locked-down residential tower built around an open central shaft, to get a wounded witness to the medivac on the roof.
 - **One run, 3 lives, no continues.** Your best floor and score are saved.
-- **Pick your route between floors** by shooting a sign: **Balcony** (crossfire over the shaft, guaranteed weapon crate), **Flats** (close quarters, rescues pay double), **Service Hall** (rushers up close, double time bonus) or sometimes the **Lift** (skip a floor, but you step out into an elite ambush and get no perk).
+- **Every floor has the same plan:** an open central shaft ringed by a corridor loop, apartments on the outside, and a stair core and a lift core at each end. You arrive by one stairwell and leave by the one on the far side, so every floor is a crossing.
+- **Pick your route** by shooting a sign: the **East** or **West Hall** (corridor over the shaft, crossfire from other floors, guaranteed weapon crate) or the **East** or **West Flats** (walk-through apartments joined by broken walls, close quarters, rescues pay double). Barricades and rubble close some routes each floor.
+- **Shortcuts:** sometimes the **Lift** is running (skip a floor, but you step out into an elite ambush and get no perk), and sometimes the **stairwell is clear** (sprint up 2 or 3 floors with no fights, but you earn no Supply, score or perks for the floors you skip). Shortcuts never skip a lieutenant.
 - **Floor events:** blackout (lit only by red emergency lights), lockdown (shorter timer, bigger bonus) or a sniper nest across the shaft.
 - **Perks** every other floor and after each boss: medkit, extended mag, riot plating, comms relay (+time), trauma vest, speed loader, hollow points, scavenger and steady nerves. They stack for the whole run.
 - **Bosses:** a Kilnborn lieutenant on floors 5, 10 and 15, in a random order each run, and the Kiln King on floor 20.
