@@ -380,12 +380,14 @@ function mkPath(k,pts,d0){const P=pts.map(p=>new THREE.Vector3(p[0],p[2],p[1]));
 function pathAt(p,u){const P=p.P,c=p.cum;let i=1;while(i<P.length-1&&c[i]<u)i++;const a=P[i-1],b=P[i],t=(u-c[i-1])/Math.max(1e-6,c[i]-c[i-1]);
   const pos=a.clone().lerp(b,t);const T=b.clone().sub(a).setY(0);if(T.lengthSq()<1e-6)T.set(0,0,-1);T.normalize();return{P:pos,T,R:new THREE.Vector3(-T.z,0,T.x)}}
 const HALLX={eastHall:9.5,westHall:-9.5,eastFlats:14.5,westFlats:-14.5};
-function floorPath(k,route,exit,d0){const s=k%2===0?1:-1,y0=k*TH,y1=(k+1)*TH,pts=[];
+const arrX=k=>k===0||k%2===1?3.75:-4.25;
+function floorPath(k,route,exit,d0){const s=k%2===0?1:-1,y0=k*TH,y1=(k+1)*TH,pts=[],ax=arrX(k);
   if(k===0)pts.push([3.75,24,y0]);
-  pts.push([3.75,13.5*s,y0],[3.75,7.5*s,y0]);
+  pts.push([ax,13.5*s,y0],[ax,7.5*s,y0]);
   if(exit==='lift'){pts.push([-.5,7.5*s,y0],[-.5,10.6*s,y0]);return mkPath(k,pts,d0)}
-  const xr=HALLX[route];pts.push([xr,7.5*s,y0],[xr,-7.5*s,y0],[-4.25,-7.5*s,y0],[-4.25,-13.5*s,y0],[-3.5,-13.5*s,y0],[2.5,-13.5*s,y1],[3.75,-13.5*s,y1]);return mkPath(k,pts,d0)}
-function roofPath(d0){const y=TN*TH;return mkPath(TN,[[3.75,13.5,y],[3.75,7.5,y],[11.5,7.5,y]],d0)}
+  const xr=HALLX[route],we=s===1,px=we?-4.25:3.75,x0=we?-3.5:2.5,x1=we?2.5:-3.5,ld=we?3.75:-4.25;
+  pts.push([xr,7.5*s,y0],[xr,-7.5*s,y0],[px,-7.5*s,y0],[px,-13.5*s,y0],[x0,-13.5*s,y0],[x1,-13.5*s,y1],[ld,-13.5*s,y1]);return mkPath(k,pts,d0)}
+function roofPath(d0){const y=TN*TH,ax=arrX(TN);return mkPath(TN,[[ax,13.5,y],[ax,7.5,y],[11.5,7.5,y]],d0)}
 let menuPath=null;
 function towerFrame(d){const ps=TW&&TW.paths&&TW.paths.length?TW.paths:(menuPath||(menuPath=[floorPath(0,'eastHall','stairs',-12)]));let p=ps[0];for(const q of ps)if(d>=q.d0)p=q;return pathAt(p,d-p.d0)}
 const fr=d=>M&&M.tower?towerFrame(d):frameAt(d);
@@ -419,7 +421,7 @@ function buildTower(){const G=towerWorld=new THREE.Group();scene.add(G);seed=77;
       const lz=10.5*s,fz=9.05*s,lc=-.5;for(const x of [2.45,-3.45])wb(.1,2.7,2.9,steelM,x,y+1.35,lz,0);wb(6,2.7,.1,steelM,lc,y+1.35,11.9*s,0);wb(5.9,.05,2.8,clampM,lc,y+.03,lz,0);wb(6,.1,2.9,steelM,lc,y+2.72,lz,0);wb(4.4,.04,1.6,liftL,lc,y+2.66,lz,0);for(let i=0;i<3;i++)wb(4.4,.04,.04,liftL,lc,y+.6+i*.6,11.8*s,0);
       wallX(fz,-3.5,2.5,y,steelM,[[lc,2.6,2.4]],.15);for(const e of [-1,1])wb(1.2,2.35,.06,steelM,lc+e*1.6,y+1.18,fz+.1*s,0);wb(2.8,.14,.08,liftL,lc,y+2.55,fz-.06*s,0);wb(.2,.3,.05,dl[0],2.1,y+1.3,fz-.06*s,0);
       // stairs in this core when this floor exits here
-      const sb=m%2===0?-1:1;if(s===sb){for(let i=0;i<12;i++){const h=TH*(i+1)/12;wb(.5,h,3,paraM,-3.25+i*.5,y+h/2,13.5*s,1)}wallX(12*s,-3.5,2.5,y,wallM,[],.15,TH*.9)}}
+      const sb=m%2===0?-1:1;if(s===sb){for(let i=0;i<12;i++){const h=TH*(i+1)/12;wb(.5,h,3,paraM,s<0?-3.25+i*.5:2.25-i*.5,y+h/2,13.5*s,1)}wallX(12*s,-3.5,2.5,y,wallM,[],.15,TH*.9)}}
     // east/west flats: walk-through apartments with broken walls between them
     for(const e of [-1,1]){const xi=11*e,xa=Math.min(xi,BX*e),xb=Math.max(xi,BX*e);
       wallZ(xi,-6,6,y,aptM,[[-3,1.1,2.2],[3,1.1,2.2]]);for(const z of [-6,0,6])wallX(z,xa,xb,y,aptM,[[14.5*e,z===0?4.6:2.1,z===0?2.9:2.5]]);if(m<TN)for(let i=0;i<5;i++)wb(rnd(.3,.8),rnd(.15,.45),rnd(.3,.8),aptM,(14.5+(i-2)*1.1+rnd(-.3,.3))*e,y+.15,rnd(-.6,.6),0);
@@ -429,7 +431,7 @@ function buildTower(){const G=towerWorld=new THREE.Group();scene.add(G);seed=77;
       if(rand()<.5)SB.add(subPlane(1.5,.75,rand()*8|0,4,2),tagM,mtx(null,(11-.12*1)*e-(e>0?0:0),y+rnd(1.3,2),pick([-4.8,-1.4,1.4,4.8]),e>0?-Math.PI/2:Math.PI/2))}
     // dim corridor lamps and floor number at the arrival landing
     for(const [x,z] of [[0,-7.5],[0,7.5],[-9.5,0],[9.5,0],[-14,-7.5],[14,-7.5],[-14,7.5],[14,7.5],[9.5,-7.5],[-9.5,7.5]])wb(.6,.05,.15,clampM,x,y+H-.03,z,0);
-    const sa=m%2===0?1:-1;SB.add(subPlane(1.1,1.1,m,8,3),numM,mtx(null,4.88,y+1.9,11*sa,-Math.PI/2));
+    const sa=m%2===0?1:-1;const ex=arrX(m)>0;SB.add(subPlane(1.1,1.1,m,8,3),numM,mtx(null,ex?4.88:-4.88,y+1.9,11*sa,ex?-Math.PI/2:Math.PI/2));
     if(rand()<.6)SB.add(subPlane(1.5,.75,rand()*8|0,4,2),tagM,mtx(null,pick([-12,-2,7,13]),y+rnd(1.3,2),-8.88*pick([-1,1]),0))}
   // shaft floor rubble and laundry lines
   for(let i=0;i<14;i++)wb(rnd(.4,1.4),rnd(.2,.7),rnd(.4,1.4),mat(pick([0x5a564e,0x3a3632,0x6a4a3a])),rnd(-7,7),.15,rnd(-5,5),0);
