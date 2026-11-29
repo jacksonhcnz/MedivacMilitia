@@ -383,7 +383,7 @@ const HALLX={eastHall:9.5,westHall:-9.5,eastFlats:14.5,westFlats:-14.5};
 function floorPath(k,route,exit,d0){const s=k%2===0?1:-1,y0=k*TH,y1=(k+1)*TH,pts=[];
   if(k===0)pts.push([3.75,24,y0]);
   pts.push([3.75,13.5*s,y0],[3.75,7.5*s,y0]);
-  if(exit==='lift'){pts.push([-1.75,7.5*s,y0],[-1.75,10.6*s,y0]);return mkPath(k,pts,d0)}
+  if(exit==='lift'){pts.push([-.5,7.5*s,y0],[-.5,10.6*s,y0]);return mkPath(k,pts,d0)}
   const xr=HALLX[route];pts.push([xr,7.5*s,y0],[xr,-7.5*s,y0],[-4.25,-7.5*s,y0],[-4.25,-13.5*s,y0],[-3.5,-13.5*s,y0],[2.5,-13.5*s,y1],[3.75,-13.5*s,y1]);return mkPath(k,pts,d0)}
 function roofPath(d0){const y=TN*TH;return mkPath(TN,[[3.75,13.5,y],[3.75,7.5,y],[11.5,7.5,y]],d0)}
 let menuPath=null;
@@ -416,8 +416,8 @@ function buildTower(){const G=towerWorld=new THREE.Group();scene.add(G);seed=77;
       for(const x of [-11.5,11.5])wallZ(x,za,zb,y,aptM);for(const x of [-5,5])wallZ(x,za,zb,y,wallM);
       for(const dx of [-14.75,-8.25,8.25,14.75]){wb(1.1,2.2,1.2,dark,dx,y+1.1,zf+.75*s,0);wb(.3,.12,.06,pick(dl),dx,y+2.45,zf-.12*s,0)}
       // lift in the back of each core, door facing west
-      const lz=10.5*s,fz=9.05*s;for(const x of [-.05,-3.45])wb(.1,2.7,2.9,steelM,x,y+1.35,lz,0);wb(3.4,2.7,.1,steelM,-1.75,y+1.35,11.9*s,0);wb(3.3,.05,2.8,clampM,-1.75,y+.03,lz,0);wb(3.4,.1,2.9,steelM,-1.75,y+2.72,lz,0);wb(2.2,.04,1.4,liftL,-1.75,y+2.66,lz,0);for(let i=0;i<3;i++)wb(1.6,.04,.04,liftL,-1.75,y+.6+i*.6,11.8*s,0);
-      wallX(fz,-3.5,0,y,steelM,[[-1.75,1.6,2.4]],.15);for(const e of [-1,1])wb(.75,2.35,.06,steelM,-1.75+e*1.05,y+1.18,fz+.1*s,0);wb(1.7,.14,.08,liftL,-1.75,y+2.55,fz-.06*s,0);wb(.2,.3,.05,dl[0],.15,y+1.3,fz-.06*s,0);
+      const lz=10.5*s,fz=9.05*s,lc=-.5;for(const x of [2.45,-3.45])wb(.1,2.7,2.9,steelM,x,y+1.35,lz,0);wb(6,2.7,.1,steelM,lc,y+1.35,11.9*s,0);wb(5.9,.05,2.8,clampM,lc,y+.03,lz,0);wb(6,.1,2.9,steelM,lc,y+2.72,lz,0);wb(4.4,.04,1.6,liftL,lc,y+2.66,lz,0);for(let i=0;i<3;i++)wb(4.4,.04,.04,liftL,lc,y+.6+i*.6,11.8*s,0);
+      wallX(fz,-3.5,2.5,y,steelM,[[lc,2.6,2.4]],.15);for(const e of [-1,1])wb(1.2,2.35,.06,steelM,lc+e*1.6,y+1.18,fz+.1*s,0);wb(2.8,.14,.08,liftL,lc,y+2.55,fz-.06*s,0);wb(.2,.3,.05,dl[0],2.1,y+1.3,fz-.06*s,0);
       // stairs in this core when this floor exits here
       const sb=m%2===0?-1:1;if(s===sb){for(let i=0;i<12;i++){const h=TH*(i+1)/12;wb(.5,h,3,paraM,-3.25+i*.5,y+h/2,13.5*s,1)}wallX(12*s,-3.5,2.5,y,wallM,[],.15,TH*.9)}}
     // east/west flats: walk-through apartments with broken walls between them
