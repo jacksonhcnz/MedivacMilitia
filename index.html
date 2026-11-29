@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <p id="vrnote"></p>
   <p class="how"><b>VR:</b> right hand is the gun, left hand holds the riot shield (swap in the headset menu). Trigger fires, grip or pointing at the floor reloads. Crouch behind the barricade to take cover and reload.<br>
   <b>Desktop:</b> mouse aims, click fires (hold for SMG), right-click or R reloads, hold Shift for the shield, hold Space to duck into cover, M music, Esc menu.<br>
-  <b>Rules:</b> a red flashing ring means that shot will hit, so block it or duck. Shoot floating crates for weapons. Clear each area before its timer runs out. Civilians have their hands up: get them out alive.<br><b>Tower Run:</b> climb 20 floors with 3 lives and no continues. Shoot a sign to pick your route between floors, shoot a perk card every other floor, and beat a lieutenant every fifth floor.</p>
+  <b>Rules:</b> a red flashing ring means that shot will hit, so block it or duck. Shoot floating crates for weapons. Clear each area before its timer runs out. Civilians have their hands up: get them out alive.<br><b>Tower Run:</b> climb 20 floors with 3 lives and no continues. Shoot a sign to pick your route between floors, shoot a perk card every other floor, and beat a lieutenant every fifth floor. Every run earns Supply, which you keep: spend it at the Squad Base on permanent upgrades, and pick a new medic with their own traits each run.</p>
 </div></div>
 <div id="load">Building the city…</div>
 <div id="xhair" class="hide"></div>
@@ -465,7 +465,7 @@ function towerStop(k,route){const disp=k+1,isBoss=disp%5===0,st={k,d:k*SL+4,rout
     const names={walker:'BRICKLAYER',flyer:'STATIC SAINT',bomber:'MOTHER CINDER',perch:'LONGSHOT VEY'};
     st.boss={b,name:fin?'THE KILN KING':names[b],hp:(fin?44:{walker:22,flyer:26,bomber:24,perch:14}[b])+Math.round(k*.3),pos:{walker:[-8,15.2,'up',0],flyer:[-10,7,'shaft',1.5],bomber:[-19.2,7,'up',0],perch:[-19.2,7.25,'up',4]}[b],
       minions:fin?'Gn':{walker:'gG',flyer:'dd',bomber:'gn',perch:'gG'}[b],slots:[across(),across(),perp(),perp(),...coverSlots],final:fin};
-    st.time=60+6*(TW.perk.clock||0);st.w=fin?'rail':'shotgun';return st}
+    st.time=60+6*(TW.perk.clock||0)+(TW.timeAdd||0);st.w=fin?'rail':'shotgun';return st}
   const n=Math.min(9,3+Math.floor(k/2.5)),pool=['g','g','g'];if(k>=1)pool.push('r');if(k>=2)pool.push('G');if(k>=3)pool.push('d');if(k>=4)pool.push('n');if(k>=6)pool.push('h');if(k>=8)pool.push('s','G');
   if(route==='balcony')pool.push(...(k>=3?['d','n']:['g']));if(route==='flats')pool.push('r','g');if(route==='hall')pool.push('r',k>=4?'h':'g');
   let ros=[];for(let i=0;i<n;i++)ros.push(fpick(pool));if(route==='hall')ros=ros.map(c=>c==='s'?'G':c==='d'?'r':c);
@@ -485,11 +485,11 @@ function towerStop(k,route){const disp=k+1,isBoss=disp%5===0,st={k,d:k*SL+4,rout
       else pos=roll<.55?(Math.random()<.6?across():perp()):fpick(coverSlots.concat(doorR))}
     if(pos[2]!=='shaft'){const key=pos.join();if(used[key]!==undefined&&t-used[key]<3)t=used[key]+3;used[key]=t}
     st.sp.push({ch,pos,t});t+=frnd(.6,1.1)}
-  if(route==='balcony'||Math.random()<.3+.25*(TW.perk.scav||0))st.w=fpick(['smg','shotgun','rail']);
-  st.time=Math.round((12+ros.length*3.2)*(st.ev==='lockdown'?.65:1))+6*(TW.perk.clock||0);return st}
+  st.tbm*=TW.tbMul||1;if(route==='balcony'||Math.random()<.3+.25*(TW.perk.scav||0)+(TW.crate||0))st.w=fpick(['smg','shotgun','rail']);
+  st.time=Math.round((12+ros.length*3.2)*(st.ev==='lockdown'?.65:1))+6*(TW.perk.clock||0)+(TW.timeAdd||0);return st}
 function startTower(){TW={k:0,cleared:0,perk:{},lts:['walker','flyer','bomber','perch'].sort(()=>Math.random()-.5),armor:0,liftAt:null,skipPerk:false};
   for(const k of [...dress.keys()])dropDress(k);M.stopObjs=[];M.perch=[[-19.2,7,4],[-19.2,11,8],[-19.2,14,0]];M.endD=TN*SL+8;const st=towerStop(0,'balcony');M.stopObjs.push(st);dressFloor(st);towerLights(null)}
-function towerAfterClear(st){TW.cleared=st.k+1;towerLights(null);
+function towerAfterClear(st){TW.cleared=st.k+1;if(st.boss)TW.bossKills++;towerLights(null);
   if(st.boss&&st.boss.final){setTimeout(()=>showMsg('ROOF ACCESS','Get the witness to the medivac!',2.4,S.hud2),1500);return}
   const perk=!TW.skipPerk&&((st.k+1)%2===0||!!st.boss);TW.skipPerk=false;
   if(perk){mode='perk';setTimeout(()=>{if(state==='play'&&mode==='perk')openPerks()},1100)}else nextFloor()}
@@ -504,7 +504,7 @@ function pickChoice(i){if(!choice)return;const c=choice;const id=c.opts[i];close
   const k=c.k,cur=M.stopObjs[stopIdx];if(!cur||cur.k!==k)return;sfx.pickup();
   if(id==='lift'){const st=towerStop(k+1,'lift');M.stopObjs[stopIdx]=st;dropDress(k);dressFloor(st);TW.skipPerk=true;TW.liftAt=Math.max(dist+.2,(k-1)*SL+10.5);TW.liftTo=(k+1)*SL+.5;score+=1000;showMsg('LIFT','Shortcut +1000 · brace for an ambush',1.6,S.hud2);return}
   if(id!==cur.route){const st=towerStop(k,id);M.stopObjs[stopIdx]=st;dressFloor(st)}showMsg(ROUTES[id][0],ROUTES[id][1]+' · '+ROUTES[id][2],1.4,S.hud2)}
-function openPerks(){const ids=Object.keys(PERKS).filter(id=>(TW.perk[id]||0)<PERKS[id].max).sort(()=>Math.random()-.5).slice(0,3);openChoice('perk',ids,{})}
+function openPerks(){const ids=Object.keys(PERKS).filter(id=>(TW.perk[id]||0)<PERKS[id].max&&!(TW.locked||[]).includes(id)).sort(()=>Math.random()-.5).slice(0,3);openChoice('perk',ids,{})}
 // choice panels: shoot one to pick
 const chG=new THREE.Group();chG.position.set(0,1.45,-2.7);chG.visible=false;rig.add(chG);
 const chTitle=panel(2.6,.3,1024,118);chTitle.position.y=.5;chG.add(chTitle);
@@ -668,14 +668,60 @@ function drawBtn(b,text,on,col,sub){const x=b.userData.ctx,c=x.canvas;x.clearRec
   if(sub){x.font=`700 ${Math.round(c.height*.22)}px Rajdhani,sans-serif`;x.fillStyle=on?'#141a1e':'#c8c2b8';x.fillText(sub,c.width/2,c.height/2+24,c.width-30)}b.userData.tex.needsUpdate=true}
 function drawTitle(lines){const x=title.userData.ctx;x.clearRect(0,0,1024,316);x.fillStyle='rgba(18,22,26,.9)';rr(x,4,4,1016,308,12);x.fill();x.fillStyle=S.hud;x.fillRect(4,4,18,308);x.textAlign='center';x.textBaseline='middle';
   lines.forEach(([t,f,c,y])=>{x.font=f;x.fillStyle=c;x.fillText(t,512,y,960)});title.userData.tex.needsUpdate=true}
-function updateMenuPanels(){const res=state==='results';
-  mBtns.forEach(b=>b.visible=!res);bSwap.visible=!res&&inXR();[bNext,bRetry,bMenu].forEach(b=>b.visible=res);
-  if(res){const cl=result.clear,tw=MISSIONS[mi].tower;drawTitle([[tw?(cl?'EXTRACTED':'RUN OVER'):cl?'MISSION COMPLETE':'MISSION FAILED','900 80px Orbitron,sans-serif',cl?S.hud2:'#ff3b3b',70],[tw?'HALCYON STACK · reached floor '+result.floor+' / '+TN:MISSIONS[mi].name,'700 40px Rajdhani,sans-serif','#e8e0d4',130],
+function updateMenuPanels(){const res=state==='results',base=state==='base';ui.position.y=base?1.8:1.55;
+  mBtns.forEach(b=>b.visible=!res&&!base);bSwap.visible=!res&&!base&&inXR();[bNext,bRetry,bMenu].forEach(b=>b.visible=res);if(typeof baseBtns!=='undefined')baseBtns.forEach(b=>b.visible=base);if(base){drawBase();hudDirty=true;return}
+  if(res){const cl=result.clear,tw=MISSIONS[mi].tower;drawTitle([[tw?(cl?'EXTRACTED':'RUN OVER'):cl?'MISSION COMPLETE':'MISSION FAILED','900 80px Orbitron,sans-serif',cl?S.hud2:'#ff3b3b',70],[tw?'Medic '+result.who+(cl?' reached the roof':' fell on floor '+(result.floor+1))+'  ·  +'+result.sup+' SUPPLY':MISSIONS[mi].name,'700 40px Rajdhani,sans-serif','#e8e0d4',130],
       ['SCORE '+result.score,'900 54px Orbitron,sans-serif','#fff',195],[`Accuracy ${result.acc}%  ·  Rescued ${result.saved}  ·  Rank ${result.rank}  ·  Best ${tw?'floor '+(prog.floor||0):prog.best[mi]||0}`,'700 36px Rajdhani,sans-serif','#ffc21a',265]]);
-    bNext.visible=cl&&mi<MISSIONS.length-1;drawBtn(bNext,'NEXT',true,S.hud);drawBtn(bRetry,'RETRY',false,S.hud2);drawBtn(bMenu,'MENU',false,'#c8c2b8')}
+    bNext.visible=cl&&mi<MISSIONS.length-1;drawBtn(bNext,'NEXT',true,S.hud);drawBtn(bRetry,tw?'SQUAD BASE':'RETRY',false,S.hud2);drawBtn(bMenu,'MENU',false,'#c8c2b8')}
   else{drawTitle([['MEDIVAC MILITIA','900 96px Orbitron,sans-serif','#fff',100],['ARMED RESCUE · NEO KOWLOON ARC','700 42px Rajdhani,sans-serif',S.hud2,190],['Shoot a mission to deploy.','700 34px Rajdhani,sans-serif','#e8e0d4',260]]);
     mBtns.forEach((b,i)=>drawBtn(b,MISSIONS[i].tower?'TOWER RUN':(i+1)+'. '+MISSIONS[i].name,i===mi,MISSIONS[i].tower?'#ffc21a':S.hud,MISSIONS[i].tower?'Roguelike · best floor '+(prog.floor||0):prog.done[i]?'Cleared · best '+prog.best[i]:'Not cleared'));drawBtn(bSwap,'SHIELD: '+(shieldHand==='left'?'LEFT':'RIGHT')+' HAND',false,S.hud2)}
   hudDirty=true}
+
+// ---------------- Squad Base: progress that carries between Tower Runs ----------------
+let meta={sup:0,up:{},fallen:[],offer:null,pick:0,startF:0,runs:0};try{Object.assign(meta,JSON.parse(localStorage.getItem('mmMeta'))||{})}catch(e){}
+const saveMeta=()=>{try{localStorage.setItem('mmMeta',JSON.stringify(meta))}catch(e){}};
+const UPG=[{id:'life',n:'FIELD TRAINING',d:'+1 starting life',cost:[150,400]},{id:'shield',n:'SHIELD WORKSHOP',d:'+2 shield',cost:[100,220,400]},
+ {id:'mag',n:'ARMOURER',d:'+1 pistol round',cost:[80,180,320]},{id:'time',n:'INTEL DESK',d:'+3s on every floor',cost:[90,200,360]},
+ {id:'crate',n:'QUARTERMASTER',d:'More weapon crates',cost:[120,300]},{id:'perks',n:'R&D LAB',d:'Unlock 2 more perks',cost:[150,350]},
+ {id:'recruit',n:'RECRUITER',d:'Fewer quirks in recruits',cost:[120,300]},{id:'keys',n:'STAIRWELL KEYS',d:'Start from floor 6, then 11',cost:[300,700],req:[6,11]}];
+const lvl=id=>meta.up[id]||0;
+const TRAITS={tough:['TOUGH','+1 life'],steady:['STEADY HANDS','Enemies fire slower'],quick:['QUICK HANDS','Faster reloads'],hoarder:['HOARDER','Starts with an SMG'],
+ bruiser:['BRUISER','Starts with a shotgun'],scrounger:['SCROUNGER','+30% Supply'],sharp:['SHARPSHOOTER','Headshots +200'],lucky:['LUCKY','Survives one fatal hit']};
+const QUIRKS={glass:['GLASS JAW','-1 life, +50% Supply'],shaky:['SHAKY','Shield -3'],impatient:['IMPATIENT','-3s per floor, time bonus x1.5'],butter:['BUTTERFINGERS','Pistol -1 round']};
+const CALLSIGNS=['PATCH','SPLINT','HALO','DUSTY','GAUZE','RIVET','JUNO','MOTH','SABLE','PIKE','VEGA','TAMSIN','OZZIE','BRAM','NELL','IKAIKA','MAGS','TUCK','WREN','SUKI','BEX','COBALT','LARK','NOOR'];
+function rollRecruits(){const qChance=[.6,.3,.1][Math.min(2,lvl('recruit'))];const names=[...CALLSIGNS].sort(()=>Math.random()-.5);const tr=Object.keys(TRAITS).sort(()=>Math.random()-.5);
+  meta.offer=[0,1,2].map(i=>({n:names[i],t:tr[i],q:Math.random()<qChance?fpick(Object.keys(QUIRKS)):null}));meta.pick=0;saveMeta()}
+if(!meta.offer)rollRecruits();
+const lockedPerks=()=>{const l=lvl('perks');return ['quick','hollow','scav','calm'].slice(l*2)};
+const baseRec=[0,1,2].map(i=>mkBtn(1.25,.42,'r'+i,(i-1)*1.3,.12)),baseUp=UPG.map((u,i)=>mkBtn(1.25,.28,'u'+i,((i%3)-1)*1.3,-.25-(i/3|0)*.31)),
+  bFloor=mkBtn(1.25,.28,'floor',1.3,-.87),bStart=mkBtn(1.25,.3,'start',.68,-1.22),bBack=mkBtn(1.25,.3,'back',-.68,-1.22);
+const baseBtns=[...baseRec,...baseUp,bFloor,bStart,bBack];baseBtns.forEach(b=>b.visible=false);
+function floorOpts(){const o=[0];if(lvl('keys')>=1&&(prog.floor||0)>=6)o.push(5);if(lvl('keys')>=2&&(prog.floor||0)>=11)o.push(10);return o}
+function drawBase(){const r=meta.offer[meta.pick],T=TRAITS[r.t],Q=r.q&&QUIRKS[r.q];
+  const fallen=meta.fallen.slice(-4).reverse().map(f=>f.n+(f.ok?' (roof)':' (F'+f.f+')')).join('  ·  ');
+  drawTitle([['SQUAD BASE','900 72px Orbitron,sans-serif','#fff',62],['SUPPLY '+meta.sup+'  ·  pick a medic, buy upgrades, deploy','700 38px Rajdhani,sans-serif','#ffc21a',122],
+    [r.n+': '+T[0]+' ('+T[1]+')'+(Q?'  ·  '+Q[0]+' ('+Q[1]+')':''),'700 34px Rajdhani,sans-serif',S.hud2,186],[fallen?'MEMORIAL  ·  '+fallen:'No one has fallen yet.','700 30px Rajdhani,sans-serif','#c8c2b8',252]]);
+  baseRec.forEach((b,i)=>{const o=meta.offer[i];drawBtn(b,o.n,i===meta.pick,S.hud2,TRAITS[o.t][0]+(o.q?' · '+QUIRKS[o.q][0]:''))});
+  baseUp.forEach((b,i)=>{const u=UPG[i],l=lvl(u.id),max=u.cost.length,c=u.cost[l],locked=u.req&&l<max&&(prog.floor||0)<u.req[l];
+    drawBtn(b,u.n+' '+l+'/'+max,false,l>=max?'#5a5f66':meta.sup>=c&&!locked?'#ffc21a':'#8a8478',l>=max?'MAXED':locked?'Reach floor '+u.req[l]+' first':u.d+' · '+c)});
+  const fo=floorOpts();if(!fo.includes(meta.startF))meta.startF=0;bFloor.visible=fo.length>1;drawBtn(bFloor,'START FLOOR '+(meta.startF+1),false,S.hud2,'Shoot to change');
+  drawBtn(bStart,'DEPLOY',true,S.hud);drawBtn(bBack,'BACK',false,'#c8c2b8')}
+function openBase(){initAudio();mi=MISSIONS.findIndex(m=>m.tower);M=MISSIONS[mi];if(state==='play')clearChars();state='base';closeChoice();msg.visible=false;msgT=0;applyTOD('tower');dist=M.start;mode='move';ui.visible=true;
+  $('menu').classList.add('hide');updateMenuPanels();setDesk(false);if(!inXR())$('xhair').classList.remove('hide')}
+function buyUp(i){const u=UPG[i],l=lvl(u.id),c=u.cost[l];if(l>=u.cost.length||meta.sup<c||(u.req&&(prog.floor||0)<u.req[l])){sfx.empty();return}
+  meta.sup-=c;meta.up[u.id]=l+1;if(u.id==='recruit')rollRecruits();saveMeta();sfx.pickup();drawBase()}
+function baseButton(id){if(id[0]==='r'&&id.length===2){meta.pick=+id[1];saveMeta();sfx.reload();drawBase();return true}
+  if(id[0]==='u'&&id.length===2){buyUp(+id[1]);return true}
+  if(id==='floor'){const o=floorOpts();meta.startF=o[(o.indexOf(meta.startF)+1)%o.length];saveMeta();sfx.reload();drawBase();return true}
+  if(id==='start'){startMission(mi);return true}if(id==='back'){toMenu();return true}return false}
+// apply meta upgrades and the recruit's traits at the start of a run
+function applyMeta(){const r=meta.offer[meta.pick];TW.recruit=r;const has=k=>r.t===k||r.q===k;
+  lives=Math.min(5,3+lvl('life')+(has('tough')?1:0)-(has('glass')?1:0));shMax=10+2*lvl('shield')-(has('shaky')?3:0);pmag=6+lvl('mag')+(has('butter')?-1:0);
+  TW.timeAdd=3*lvl('time')-(has('impatient')?3:0);TW.tbMul=has('impatient')?1.5:1;TW.crate=.2*lvl('crate');TW.locked=lockedPerks();TW.supMul=(has('scrounger')?1.3:1)*(has('glass')?1.5:1);
+  TW.steady=has('steady');TW.quick=has('quick');TW.sharp=has('sharp');TW.lucky=has('lucky');TW.startW=has('hoarder')?'smg':has('bruiser')?'shotgun':null;TW.bossKills=0;
+  const k0=meta.startF||0;TW.startK=k0;if(k0>0){TW.cleared=k0;TW.k=k0;for(const k of [...dress.keys()])dropDress(k);const st=towerStop(k0,'balcony');M.stopObjs=[st];dressFloor(st);dist=k0*SL-1.5}}
+function runSupply(clear){const reached=clear?TN:TW.cleared,floors=Math.max(0,reached-TW.startK);
+  return Math.round((floors*15+Math.max(0,score)/250+saved*10+TW.bossKills*60+(clear?250:0))*TW.supMul)}
 
 // ---------------- weapons, guns, shield ----------------
 const WEAP={pistol:{name:'PISTOL',mag:6,auto:0,rate:.12,pel:1,spr:0,dmg:1,col:0xfff0a0,snd:'shot'},smg:{name:'SMG',mag:45,auto:1,rate:.085,pel:1,spr:.02,dmg:1,col:0x8affea,snd:'smg'},
@@ -718,7 +764,7 @@ const mouse=new THREE.Vector2();const ray=new THREE.Raycaster();
 function aimRay(g){if(g.vr){g.ctl.updateMatrixWorld();ray.ray.origin.setFromMatrixPosition(g.ctl.matrixWorld);ray.ray.direction.set(0,0,-1).transformDirection(g.ctl.matrixWorld)}else ray.setFromCamera(mouse,camera);return ray}
 function targets(){const t=[];if(state==='play'){for(const c of chars)if(c.active)t.push(...c.parts);for(const n of nades)t.push(n.m);if(pickup)t.push(pickup.hit);t.push(...solids);if(choice)t.push(...chBtns.filter(b=>b.visible))}else t.push(...buttons.filter(b=>b.visible&&ui.visible));return t}
 function reload(g){if(state!=='play'||g.rel>0)return;if(g.w!=='pistol'){return}if(g.ammo===pmag)return;g.rel=.4*relMul();sfx.reload();hudDirty=true}
-const relMul=()=>TW&&TW.perk.quick?.5:1,aimMul=()=>TW?(1-Math.min(.3,TW.k*.016))*(1+.15*(TW.perk.calm||0)):1-mi*.05;
+const relMul=()=>TW&&TW.perk.quick?.5:TW&&TW.quick?.7:1,aimMul=()=>TW?(1-Math.min(.3,TW.k*.016))*(1+.15*(TW.perk.calm||0))*(TW.steady?1.12:1):1-mi*.05;
 let shieldUp=false,duckKey=false,ducked=false,standH=1.6,shieldHP=10,shieldBroken=0,shieldIdle=0;
 const fadeS=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:0,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,fog:false}));fadeS.renderOrder=31;camera.add(fadeS);
 function fire(g){initAudio();aimRay(g);
@@ -737,8 +783,8 @@ function fire(g){initAudio();aimRay(g);
     tracer(from,end||ray.ray.at(80,new THREE.Vector3()),w.col,w.pierce?.25:.07)}
   if(!anyHit){combo=0}
   if(g.ammo<=0&&g.w!=='pistol'){setWeapon(g,'pistol');showMsg('PISTOL','',.8)}}
-function pressButton(id){if(!id)return;if(id[0]==='m'&&id.length===2){mi=+id[1];startMission(mi)}else if(id==='swap'){shieldHand=shieldHand==='left'?'right':'left';try{localStorage.setItem('mmShield',shieldHand)}catch(e){}updateMenuPanels()}
-  else if(id==='next'){startMission(Math.min(mi+1,MISSIONS.length-1))}else if(id==='retry')startMission(mi);else if(id==='menu')toMenu()}
+function pressButton(id){if(!id)return;if(state==='base'&&baseButton(id))return;if(id[0]==='m'&&id.length===2){mi=+id[1];if(MISSIONS[mi].tower)openBase();else startMission(mi)}else if(id==='swap'){shieldHand=shieldHand==='left'?'right':'left';try{localStorage.setItem('mmShield',shieldHand)}catch(e){}updateMenuPanels()}
+  else if(id==='next'){startMission(Math.min(mi+1,MISSIONS.length-1))}else if(id==='retry'){if(MISSIONS[mi].tower)openBase();else startMission(mi)}else if(id==='menu')toMenu()}
 // shield + cover resolve every incoming attack
 const shRay=new THREE.Raycaster();
 function incoming(from,blast){const head=camera.getWorldPosition(V2);
@@ -755,8 +801,8 @@ let prog={best:[],done:[]};try{prog=JSON.parse(localStorage.getItem('mmProg'))||
 const mult=()=>Math.min(8,1+Math.floor(combo/3));
 function clearChars(){for(const c of chars){c.root.parent&&c.root.parent.remove(c.root);if(c.laser)scene.remove(c.laser)}chars=[];boss=null;while(nades.length)killNade(0);if(pickup){scene.remove(pickup.g);pickup=null}if(barricade){scene.remove(barricade);barricade=null}}
 function startMission(i){initAudio();mi=i;M=MISSIONS[i];TW=null;pmag=6;shMax=10;closeChoice();fadeS.material.opacity=0;applyTOD(M.tod);clearChars();score=0;lives=M.tower?3:5;combo=0;shots=0;hits=0;saved=0;dist=M.start;stopIdx=0;mode='move';speed=0;invuln=0;finishT=0;state='play';ui.visible=false;
-  if(M.tower)startTower();shieldHP=shMax;shieldBroken=0;for(const g of [...vrGuns,deskGun])setWeapon(g,'pistol');const F=fr(dist);rig.rotation.y=Math.atan2(-F.T.x,-F.T.z);
-  hudDirty=true;timerShown=-1;showMsg(M.tower?'TOWER RUN':'MISSION '+(i+1),M.tower?'HALCYON STACK · '+TN+' FLOORS · 3 LIVES':M.name,2.2);setTimeout(()=>{if(state==='play'&&mode==='move')showMsg('DEPLOY!',M.brief,2.4)},2200);setDesk(!inXR());updateMenuPanels()}
+  if(M.tower){startTower();applyMeta()}shieldHP=shMax;shieldBroken=0;for(const g of [...vrGuns,deskGun])setWeapon(g,TW&&TW.startW||'pistol');const F=fr(dist);rig.rotation.y=Math.atan2(-F.T.x,-F.T.z);
+  hudDirty=true;timerShown=-1;showMsg(M.tower?'TOWER RUN':'MISSION '+(i+1),M.tower?'MEDIC '+TW.recruit.n+' · '+lives+' LIVES'+(TW.startK?' · FROM FLOOR '+(TW.startK+1):''):M.name,2.2);setTimeout(()=>{if(state==='play'&&mode==='move')showMsg('DEPLOY!',M.brief,2.4)},2200);setDesk(!inXR());updateMenuPanels()}
 function spawnChar(ch,F,pos,t,bossB){const c=makeChar(ch,bossB);const [x,z,pop,y=0]=pos;const p=wpos(F,x,z,y);c.root.position.copy(p);
   if(pop==='up')c.hidden.set(0,-1.95,0);else if(pop==='fly'){c.hidden.copy(F.T).multiplyScalar(14).add(V1.set(0,12,0))}else{if(pop==='shaft')c.hidden.set(0,-10,0);else if(pop==='door')c.hidden.copy(F.R).multiplyScalar(1.3);else if(pop==='back')c.hidden.copy(F.T).multiplyScalar(1.3);else{const dir=pop==='left'?-1:1;c.hidden.copy(F.R).multiplyScalar(-dir*.95)}}
   c.pivot.position.copy(c.hidden);c.body.rotation.y=Math.atan2(F.P.x-p.x,F.P.z-p.z);c.delay=t;c.aim=(c.T.aim||2.5)*aimMul();c.root.visible=false;c.F=F;c.base=p.clone();actors.add(c.root);chars.push(c);return c}
@@ -787,8 +833,8 @@ function hitChar(c,part,p,dmg){
   if(part==='gun'&&(c.ch==='g'||c.ch==='G')){c.gun.visible=false;c.state='hide';c.a=1;c.done=true;c.active=false;c.ring.visible=false;shatter(p,[0x111111,S.enemy.accent],6,2);score+=500*m;sfx.hit();popup('JUSTICE SHOT +'+500*m,p,'#ffc21a');hudDirty=true;return}
   c.hp-=(part==='head'?dmg*2:dmg)*(TW&&TW.perk.hollow&&c.T.hp>1?2:1);
   if(c.hp>0){sfx.armor();burst(p,0xcccccc,10,2.5);c.flinch=.15;popup('ARMOR',p,'#c8c2b8');hudDirty=true;return}
-  const pts=(c.T.pts+(part==='head'?200:0))*m;score+=pts;kill(c,p);sfx.hit();burst(p,0xff6a2b,12,3);popup((part==='head'?'HEADSHOT ':'')+'+'+pts,p,part==='head'?'#ffc21a':'#ffffff');hudDirty=true}
-function playerHit(force){if(invuln>0&&!force)return;if(TW&&TW.armor>0&&!force){TW.armor--;invuln=.9;sfx.clang();showMsg('VEST ABSORBED','',.8,S.hud2);hudDirty=true;return}invuln=.9;lives--;combo=0;stopDamage=true;hudDirty=true;sfx.hurt();vign.material.opacity=.55;
+  const pts=(c.T.pts+(part==='head'?200+(TW&&TW.sharp?200:0):0))*m;score+=pts;kill(c,p);sfx.hit();burst(p,0xff6a2b,12,3);popup((part==='head'?'HEADSHOT ':'')+'+'+pts,p,part==='head'?'#ffc21a':'#ffffff');hudDirty=true}
+function playerHit(force){if(invuln>0&&!force)return;if(TW&&TW.armor>0&&!force){TW.armor--;invuln=.9;sfx.clang();showMsg('VEST ABSORBED','',.8,S.hud2);hudDirty=true;return}if(TW&&TW.lucky&&lives<=1){TW.lucky=false;invuln=1.5;sfx.clang();showMsg('LUCKY!','That one should have dropped you',1.3,'#ffc21a');hudDirty=true;return}invuln=.9;lives--;combo=0;stopDamage=true;hudDirty=true;sfx.hurt();vign.material.opacity=.55;
   for(const g of vrGuns)g.src?.gamepad?.hapticActuators?.[0]?.pulse?.(1,180);if(lives<=0)finish(false)}
 function enemyAttack(c){const T=c.T;
   if(T.nade||c.boss==='bomber'){const from=c.hand?c.hand.getWorldPosition(new THREE.Vector3()):c.root.position.clone().setY(2);throwNade(c,from);if(c.boss==='bomber')setTimeout(()=>{if(!c.done&&state==='play')throwNade(c,from)},350);return}
@@ -799,9 +845,9 @@ function enemyAttack(c){const T=c.T;
 function finish(clear){if(state!=='play')return;state='results';const acc=shots?Math.round(hits/shots*100):0;
   if(clear){score+=lives*1000+(TW?5000:0)}if(TW){prog.floor=Math.max(prog.floor||0,clear?TN:TW.cleared)}closeChoice();const rank=!clear?'-':acc>=85&&lives===5?'S':acc>=70?'A':acc>=50?'B':'C';
   if(clear){prog.done[mi]=1}if(score>(prog.best[mi]||0))prog.best[mi]=score;try{localStorage.setItem('mmProg',JSON.stringify(prog))}catch(e){}
-  result={clear,score:Math.max(0,score),acc,rank,saved,floor:TW?(clear?TN:TW.cleared):0};if(clear)sfx.jingle();else sfx.bad();
+  result={clear,score:Math.max(0,score),acc,rank,saved,floor:TW?(clear?TN:TW.cleared):0};if(TW){const sup=runSupply(clear);meta.sup+=sup;meta.runs++;meta.fallen.push({n:TW.recruit.n,f:clear?TN:TW.cleared+1,ok:clear});if(meta.fallen.length>12)meta.fallen.shift();rollRecruits();saveMeta();result.sup=sup;result.who=TW.recruit.n}if(clear)sfx.jingle();else sfx.bad();
   for(const c of chars)if(c.laser)c.laser.visible=false;while(nades.length)killNade(0);if(barricade){scene.remove(barricade);barricade=null}
-  ui.visible=true;updateMenuPanels();renderMissionList();setDesk(false);if(!inXR())$('xhair').classList.remove('hide')}
+  ui.visible=true;msg.visible=false;msgT=0;updateMenuPanels();renderMissionList();setDesk(false);if(!inXR())$('xhair').classList.remove('hide')}
 
 // ---------------- update ----------------
 function faceCam(c){camera.getWorldPosition(V1);const p=c.root.position;c.body.rotation.y=Math.atan2(V1.x-p.x,V1.z-p.z)}
@@ -888,11 +934,11 @@ const loop=()=>{const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.rend
 
 // ---------------- DOM / input ----------------
 const $=id=>document.getElementById(id);
-function renderMissionList(){$('missions').innerHTML=MISSIONS.map((m,i)=>`<button data-i="${i}" aria-pressed="${i===mi}"><b>${i+1}</b><span><b>${m.name}</b><i>${m.brief}</i></span><em>${m.tower?(prog.floor?'Best floor '+prog.floor:'Roguelike'):prog.done[i]?'Best '+(prog.best[i]||0):''}</em></button>`).join('')}
+function renderMissionList(){$('missions').innerHTML=MISSIONS.map((m,i)=>`<button data-i="${i}" aria-pressed="${i===mi}"><b>${i+1}</b><span><b>${m.name}</b><i>${m.brief}</i></span><em>${m.tower?'Supply '+meta.sup+(prog.floor?' · best floor '+prog.floor:''):prog.done[i]?'Best '+(prog.best[i]||0):''}</em></button>`).join('')}
 $('missions').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mi=+b.dataset.i;M=MISSIONS[mi];renderMissionList();applyTOD(M.tod);dist=M.start;updateMenuPanels()});
-function setDesk(on){$('xhair').classList.toggle('hide',!on&&state!=='results');$('hint').classList.toggle('hide',!on);deskHolder.visible=on&&!inXR();$('rel').classList.toggle('hide',!(on&&matchMedia('(pointer:coarse)').matches))}
+function setDesk(on){$('xhair').classList.toggle('hide',!on&&state!=='results'&&state!=='base');$('hint').classList.toggle('hide',!on);deskHolder.visible=on&&!inXR();$('rel').classList.toggle('hide',!(on&&matchMedia('(pointer:coarse)').matches))}
 function toMenu(){state='menu';clearChars();closeChoice();dist=M.start;mode='move';ui.visible=true;updateMenuPanels();setDesk(false);$('xhair').classList.add('hide');if(!inXR()){$('menu').classList.remove('hide');renderMissionList()}}
-$('desk').onclick=()=>{$('menu').classList.add('hide');startMission(mi)};
+$('desk').onclick=()=>{$('menu').classList.add('hide');if(M.tower)openBase();else startMission(mi)};
 const cv=renderer.domElement;
 cv.addEventListener('pointermove',e=>{mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);$('xhair').style.left=e.clientX+'px';$('xhair').style.top=e.clientY+'px'});
 cv.addEventListener('pointerdown',e=>{if(inXR())return;mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);if(e.button===2)reload(deskGun);else if(e.button===0){deskGun.trig=true;fire(deskGun)}});

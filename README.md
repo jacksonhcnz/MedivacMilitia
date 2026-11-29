@@ -21,6 +21,12 @@ Fight up 20 floors of Halcyon Stack, a locked-down residential tower built aroun
 - **Perks** every other floor and after each boss: medkit, extended mag, riot plating, comms relay (+time), trauma vest, speed loader, hollow points, scavenger and steady nerves. They stack for the whole run.
 - **Bosses:** a Kilnborn lieutenant on floors 5, 10 and 15, in a random order each run, and the Kiln King on floor 20.
 
+### Squad Base (progress between runs)
+Every Tower Run earns **Supply**, and you keep it when you die. You earn it for floors climbed, score, rescues, lieutenants killed and reaching the roof. Spend it at the Squad Base before each run:
+- **Permanent upgrades:** Field Training (+lives), Shield Workshop, Armourer (+pistol rounds), Intel Desk (+time per floor), Quartermaster (more crates), R&D Lab (unlocks 4 locked perks), Recruiter (fewer quirks) and Stairwell Keys (start from floor 6 or 11 once you've reached them).
+- **Recruits:** pick 1 of 3 random medics. Each has a trait (Tough, Steady Hands, Quick Hands, Hoarder, Bruiser, Scrounger, Sharpshooter or Lucky) and sometimes a quirk (Glass Jaw, Shaky, Impatient or Butterfingers).
+- **Memorial:** fallen medics are listed with the floor they reached.
+
 ## Enemies
 Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, snipers with laser sights, drones and grenadiers. Grenades can be shot out of the air. An enemy with a red **!** is lining up a danger shot that always hits: duck or block it with the shield.
 
