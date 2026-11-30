@@ -361,11 +361,10 @@ function makeCover(type,h,desert){const g=new THREE.Group(),m=mat(S.prop),tr=mat
   else if(type==='fridge'){B(g,.8,1.8,.7,mat(0xd8d4c8),0,.9,0,solids);B(g,.05,.5,.05,mat(0x3a3a3a),.3,1.2,-.36)}
   else if(type==='cart'){B(g,1.1,.85,.7,mat(0x3a6a8a),0,.55,0,solids);B(g,1.0,.2,.6,mat(0xe8e0d4),0,1.0,0);for(const x of [-.45,.45])B(g,.1,.12,.1,mat(0x1a1a1a),x,.06,0)}
   return g}
-
-// ---------------- Tower Run: Halcyon Stack (roguelike) ----------------
-// Floor plan: central shaft ringed by corridors, apartments on the outside (walk-through flats east and west),
+// ---------------- Tower Run: Halcyon Stack (roguelike, dice-rolled maze floors) ----------------
+// Each floor is a 12x12 grid of 3 m cells around an open shaft. Walls, doors, smashed holes, blockades and ways up are rolled per run.
 // a stair + lift core north and south. Even floors go south core -> north core, odd floors the other way.
-const TH=4,TN=20,BX=18,BZ=15;
+const TH=4,TN=20,BX=18,BZ=18;
 const UPV=new THREE.Vector3(0,1,0);
 function wb(w,h,d,m,x,y,z,tu=2){SB.add(tu?boxG(w,h,d,tu):bg(w,h,d),m,mtx(null,x,y,z))}
 function subPlane(w,h,i,cols,rows){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;const c=i%cols,r=i/cols|0;for(let j=0;j<uv.count;j++)uv.setXY(j,(c+uv.getX(j))/cols,1-(r+1)/rows+uv.getY(j)/rows);return g}
@@ -379,68 +378,92 @@ function numAtlas(){return canvasTex(2048,768,(x,w,h)=>{x.textAlign='center';x.t
 function mkPath(k,pts,d0){const P=pts.map(p=>new THREE.Vector3(p[0],p[2],p[1]));const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));return{k,P,cum,d0,d1:d0+cum[cum.length-1]}}
 function pathAt(p,u){const P=p.P,c=p.cum;let i=1;while(i<P.length-1&&c[i]<u)i++;const a=P[i-1],b=P[i],t=(u-c[i-1])/Math.max(1e-6,c[i]-c[i-1]);
   const pos=a.clone().lerp(b,t);const T=b.clone().sub(a).setY(0);if(T.lengthSq()<1e-6)T.set(0,0,-1);T.normalize();return{P:pos,T,R:new THREE.Vector3(-T.z,0,T.x)}}
-const HALLX={eastHall:9.5,westHall:-9.5,eastFlats:14.5,westFlats:-14.5};
-const arrX=k=>k===0||k%2===1?3.75:-4.25;
-function floorPath(k,route,exit,d0){const s=k%2===0?1:-1,y0=k*TH,y1=(k+1)*TH,pts=[],ax=arrX(k);
-  if(k===0)pts.push([3.75,24,y0]);
-  pts.push([ax,13.5*s,y0],[ax,7.5*s,y0]);
-  if(exit==='lift'){pts.push([-.5,7.5*s,y0],[-.5,10.6*s,y0]);return mkPath(k,pts,d0)}
-  const xr=HALLX[route],we=s===1,px=we?-4.25:3.75,x0=we?-3.5:2.5,x1=we?2.5:-3.5,ld=we?3.75:-4.25;
-  pts.push([xr,7.5*s,y0],[xr,-7.5*s,y0],[px,-7.5*s,y0],[px,-13.5*s,y0],[x0,-13.5*s,y0],[x1,-13.5*s,y1],[ld,-13.5*s,y1]);return mkPath(k,pts,d0)}
-function roofPath(d0){const y=TN*TH,ax=arrX(TN);return mkPath(TN,[[ax,13.5,y],[ax,7.5,y],[11.5,7.5,y]],d0)}
+// ---- floor grid ----
+const GN=12,CS=3,G0=-18,ccx=c=>G0+CS*c+1.5,ccz=r=>G0+CS*r+1.5,ck=(c,r)=>c+','+r,inG=(c,r)=>c>=0&&c<GN&&r>=0&&r<GN;
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+function ctype(c,r){if(c>=4&&c<=7&&r>=4&&r<=7)return'S';if(c>=3&&c<=8&&r>=3&&r<=8)return'C';
+  if(c>=3&&c<=6&&r<=2)return r===2?(c===3||c===6?'L':'F'):'K';if(c>=5&&c<=8&&r>=9)return r===9?(c===8||c===5?'L':'F'):'K';return'A'}
+const ek=(c1,r1,c2,r2)=>c1===c2?'h'+c1+'_'+Math.min(r1,r2):'v'+Math.min(c1,c2)+'_'+r1;
+// fixed core edges for the north core (the south core is the same turned 180 degrees)
+const CORE_E=[[3,0,4,0,0],[4,0,5,0,0],[5,0,6,0,0],[3,1,4,1,0],[4,1,5,1,0],[5,1,6,1,0],[3,2,4,2,1],[4,2,5,2,0],[5,2,6,2,1],
+ [3,0,3,1,0],[4,0,4,1,1],[5,0,5,1,1],[6,0,6,1,0],[3,1,3,2,0],[4,1,4,2,1],[5,1,5,2,1],[6,1,6,2,1],[3,2,3,3,0],[4,2,4,3,7],[5,2,5,3,7],[6,2,6,3,0],
+ [2,0,3,0,1],[2,1,3,1,1],[2,2,3,2,1],[6,0,7,0,1],[6,1,7,1,1],[6,2,7,2,1]];
+const MCc=(c,r)=>[GN-1-c,GN-1-r];
+const d6=()=>1+(Math.random()*6|0);
+// one floor's dice: walls between rooms, blockades, collapsed stairs, working lifts, ceiling holes
+function rollFloor(k){const E={},blocked=new Set();
+  for(const [a,b,c,d,t] of CORE_E){E[ek(a,b,c,d)]=t;const [a2,b2]=MCc(a,b),[c2,d2]=MCc(c,d);E[ek(a2,b2,c2,d2)]=t}
+  for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)for(const [dc,dr] of [[1,0],[0,1]]){const c2=c+dc,r2=r+dr;if(!inG(c2,r2))continue;const key=ek(c,r,c2,r2);if(key in E)continue;
+    const t1=ctype(c,r),t2=ctype(c2,r2),ts=[t1,t2].sort().join('');let t=1;
+    if(ts==='CS')t=4;else if(ts==='SS')t=-1;else if(ts==='CC')t=0;
+    else if(ts==='AA'){const v=d6();t=v<=2?1:v===3?2:v===4?3:0}
+    else if(ts==='AC'){const v=d6();t=v<=3?1:v<=5?2:3}
+    E[key]=t}
+  for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)if(ctype(c,r)==='C'&&d6()===1)blocked.add(ck(c,r));
+  for(const c of [[3,3],[6,3],[4,3],[5,3],[8,8],[5,8],[7,8],[6,8]])blocked.delete(ck(...c));
+  const stairs={N:d6()>1,S:d6()>1};if(!stairs.N&&!stairs.S)stairs[Math.random()<.5?'N':'S']=true;
+  const lift={N:d6()>=5,S:d6()>=5},holes=[];
+  if(k<TN-1){const v=d6(),n=v<=2?0:v<=5?1:2;const apts=[];for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)if(ctype(c,r)==='A')apts.push([c,r]);
+    for(let i=0;i<n;i++){const h=fpick(apts);if(!holes.some(q=>q[0]===h[0]&&q[1]===h[1]))holes.push(h)}}
+  return{k,E,blocked,stairs,lift,holes}}
+// keep every room reachable: knock doors through until the whole floor is one connected maze
+function connectFloor(L,below){const hb=below?below.holes:[],ok=(c,r)=>inG(c,r)&&/[CAL]/.test(ctype(c,r))&&!L.blocked.has(ck(c,r))&&!hb.some(h=>h[0]===c&&h[1]===r);
+  const pass=t=>t===0||t===2||t===3;
+  for(let guard=0;guard<200;guard++){const seen=new Set([ck(3,2)]),q=[[3,2]];
+    while(q.length){const [c,r]=q.shift();for(const [dc,dr] of D4){const c2=c+dc,r2=r+dr;if(!ok(c2,r2)||seen.has(ck(c2,r2)))continue;if(!pass(L.E[ek(c,r,c2,r2)]))continue;seen.add(ck(c2,r2));q.push([c2,r2])}}
+    const miss=[];for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)if(ok(c,r)&&!seen.has(ck(c,r)))miss.push([c,r]);if(!miss.length)return;
+    const cand=[];for(const [c,r] of miss)for(const [dc,dr] of D4){const c2=c+dc,r2=r+dr;if(ok(c2,r2)&&seen.has(ck(c2,r2))){const key=ek(c,r,c2,r2);if(L.E[key]===1)cand.push(key)}}
+    if(!cand.length){L.blocked.clear();continue}
+    L.E[fpick(cand)]=Math.random()<.6?2:3}}
+function genLayouts(){const Ls=[];for(let k=0;k<TN;k++){const L=rollFloor(k);connectFloor(L,Ls[k-1]);Ls.push(L)}return Ls}
+const holesBelow=k=>k>0&&TW.L[k-1]?TW.L[k-1].holes:[];
+const isHoleBelow=(k,c,r)=>holesBelow(k).some(h=>h[0]===c&&h[1]===r);
+function bfs(k,from,goal){const L=TW.L[k],pass=t=>t===0||t===2||t===3;if(!L.jit){L.jit={};for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)L.jit[ck(c,r)]=Math.random()*.8}
+  const ok=(c,r)=>inG(c,r)&&/[CAL]/.test(ctype(c,r))&&!L.blocked.has(ck(c,r))&&!isHoleBelow(k,c,r);
+  // cheapest route, where corridors cost more than cutting through flats, so routes wind through the maze
+  const cost=(c,r,t)=>(ctype(c,r)==='C'?2.2:1)+(t===2?.3:t===3?.2:0)+L.jit[ck(c,r)];
+  const dist=new Map([[ck(...from),0]]),prev=new Map([[ck(...from),null]]),done=new Set();
+  for(;;){let best=null,bd=1e9;for(const [key,v] of dist)if(!done.has(key)&&v<bd){bd=v;best=key}if(best===null)return null;done.add(best);const cur=best.split(',').map(Number);
+    if(goal(cur[0],cur[1])){const out=[];let x=cur;while(x){out.unshift(x);x=prev.get(ck(...x))}return out}
+    for(const [dc,dr] of D4){const c2=cur[0]+dc,r2=cur[1]+dr,key=ck(c2,r2);if(done.has(key)||!ok(c2,r2))continue;const t=L.E[ek(cur[0],cur[1],c2,r2)];if(!pass(t))continue;
+      const nd=bd+cost(c2,r2,t);if(nd<(dist.get(key)??1e9)){dist.set(key,nd);prev.set(key,cur)}}}}
+// ---- rail paths: one polyline per floor, laid end to end in distance ----
+const mirXZ=(core,x,z)=>core==='S'?[-x,-z]:[x,z];
+function stairTail(core,y){const P=[[-7.5,-13.5,y],[-7.5,-16.5,y],[-6,-16.5,y],[0,-16.5,y+2],[1.5,-16.5,y+2],[1.5,-13.5,y+2],[0,-13.5,y+2],[-6,-13.5,y+4],[-7.5,-13.5,y+4]];
+  return P.map(([x,z,yy])=>{const [a,b]=mirXZ(core,x,z);return[a,b,yy]})}
+const LOBBY={N:[3,2],S:[8,9]},LIFTC={N:[[4,3],[5,3]],S:[[7,8],[6,8]]};
+// arrival: {type:'start'|'stairs'|'lift'|'hole', core, cell}; exit: {id, kind:'stairs'|'lift'|'hole', core, cell}
+function routeCells(k,arr,ex){const start=arr.type==='start'?LOBBY.S:arr.type==='stairs'?LOBBY[arr.core]:arr.type==='lift'?LIFTC[arr.core][0]:arr.cell;
+  const goal=ex.kind==='stairs'?(c,r)=>c===LOBBY[ex.core][0]&&r===LOBBY[ex.core][1]:ex.kind==='lift'?(c,r)=>LIFTC[ex.core].some(q=>q[0]===c&&q[1]===r):(c,r)=>c===ex.cell[0]&&r===ex.cell[1];
+  return bfs(k,start,goal)}
+function buildFloorPath(k,arr,ex,d0,cells){const y=k*TH,pts=[],cellPt=[];
+  if(arr.type==='start')pts.push([7.5,27,y],[7.5,16.5,y],[7.5,13.5,y]);
+  else if(arr.type==='stairs'){const [x,z]=mirXZ(arr.core,-7.5,-13.5);pts.push([x,z,y])}
+  else if(arr.type==='lift'){const [x,z]=mirXZ(arr.core,-3,-10.5),[x2,z2]=mirXZ(arr.core,-3,-7.5);pts.push([x,z,y],[x2,z2,y])}
+  else if(arr.type==='cell')pts.push([arr.pos[0],arr.pos[1],y]);
+  else if(arr.type==='hole'){const h=cells[0],n=cells[1]||cells[0];pts.push([ccx(h[0])+(n[0]-h[0])*1.1,ccz(h[1])+(n[1]-h[1])*1.1,y])}
+  cells.forEach((c,i)=>{if(i===0&&(arr.type==='lift'||arr.type==='hole'||arr.type==='cell')){cellPt.push(pts.length-1);return}
+    if(i===cells.length-1&&ex.kind==='lift'){cellPt.push(pts.length-1);return}cellPt.push(pts.length);pts.push([ccx(c[0]),ccz(c[1]),y])});
+  if(ex.kind==='stairs')pts.push(...stairTail(ex.core,y));
+  else if(ex.kind==='lift'){const [x,z]=mirXZ(ex.core,-3,-7.5),[x2,z2]=mirXZ(ex.core,-3,-10.5);pts.push([x,z,y],[x2,z2,y])}
+  const P2=[];for(const p of pts){const q=P2[P2.length-1];if(q&&Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])+Math.abs(q[2]-p[2])<.01)continue;P2.push(p)}
+  // re-map cell point indices after removing duplicates
+  const idx=[];let j=0;for(let i=0;i<pts.length;i++){const p=pts[i];while(j<P2.length-1&&!(P2[j][0]===p[0]&&P2[j][1]===p[1]&&P2[j][2]===p[2]))j++;idx.push(j)}
+  const p=mkPath(k,P2,d0);p.cells=cells;p.cellPt=cellPt.map(i=>idx[Math.max(0,i)]);p.arr=arr;p.ex=ex;return p}
+function transitPath(k,core,d0){const y=k*TH;return mkPath(k,stairTail(core,y),d0)}
+function roofPath(core,d0){const y=TN*TH,P=core==='S'?[[7.5,13.5,y],[7.5,7.5,y],[11.5,3,y]]:[[-7.5,-13.5,y],[-7.5,-7.5,y],[9.5,-7.5,y],[11.5,-2,y]];return mkPath(TN,P,d0)}
 let menuPath=null;
-function towerFrame(d){const ps=TW&&TW.paths&&TW.paths.length?TW.paths:(menuPath||(menuPath=[floorPath(0,'eastHall','stairs',-12)]));let p=ps[0];for(const q of ps)if(d>=q.d0)p=q;return pathAt(p,d-p.d0)}
+function towerFrame(d){const ps=TW&&TW.paths&&TW.paths.length?TW.paths:(menuPath||(menuPath=[mkPath(0,[[7.5,27,0],[7.5,16.5,0],[7.5,10.5,0]],-12)]));let p=ps[0];for(const q of ps)if(d>=q.d0)p=q;return pathAt(p,d-p.d0)}
 const fr=d=>M&&M.tower?towerFrame(d):frameAt(d);
-let towerWorld=null,towerSolids=[],citySolids=null,tL=null,TM=null,vtol=null;const dress=new Map();
+let towerWorld=null,floorsG=null,towerSolids=[],citySolids=null,tL=null,TM=null,vtol=null;const dress=new Map();
 function buildTower(){const G=towerWorld=new THREE.Group();scene.add(G);seed=77;
-  const floorM=new THREE.MeshLambertMaterial({map:tileTex()}),wallM=new THREE.MeshLambertMaterial({map:concreteTex('#7d8288')}),paraM=new THREE.MeshLambertMaterial({map:concreteTex('#9a948a')}),aptM=new THREE.MeshLambertMaterial({map:concreteTex('#a89886')}),
-    steelM=mat(0x6a7078),dark=new THREE.MeshBasicMaterial({color:0x040506}),doorMs=[0x5a3a2a,0x2a4a5a,0x6a6a62,0x7a2a22,0x3a5a3a].map(mat),dl=[glow('#ffcf8a'),glow('#7ad0ff'),glow('#ff5a4a')],clampM=glow('#8a7c62'),liftL=glow('#5affc8'),glass=glow('#1d2c48'),
-    tagM=new THREE.MeshBasicMaterial({map:tagAtlas(),transparent:true,alphaTest:.3,toneMapped:false}),numM=new THREE.MeshLambertMaterial({map:numAtlas(),transparent:true,alphaTest:.3}),
-    shellM=new THREE.MeshLambertMaterial({map:winTex(),emissive:0xffffff});shellM.emissiveMap=shellM.map;shellM.emissiveIntensity=.6;shellM.map.repeat.set(6,10);
-  TM={floorM,wallM,paraM,dark};const H=TH-.35;
-  const sl=(x0,x1,z0,z1,y)=>wb(x1-x0,.35,z1-z0,floorM,(x0+x1)/2,y-.175,(z0+z1)/2);
-  const run=(a0,a1,ops,h,fn)=>{let a=a0;for(const [c,w,oh] of [...ops].sort((p,q)=>p[0]-q[0])){const b=c-w/2;if(b>a)fn(a,b,0,h);if(oh<h)fn(b,c+w/2,oh,h);a=c+w/2}if(a1>a)fn(a,a1,0,h)};
-  const wallZ=(x,z0,z1,y,m,ops=[],t=.2,h=H)=>run(z0,z1,ops,h,(a,b,y0,y1)=>wb(t,y1-y0,b-a,m,x,y+(y0+y1)/2,(a+b)/2));
-  const wallX=(z,x0,x1,y,m,ops=[],t=.2,h=H)=>run(x0,x1,ops,h,(a,b,y0,y1)=>wb(b-a,y1-y0,t,m,(a+b)/2,y+(y0+y1)/2,z));
-  const proxy=(w,h,d,x,y,z)=>{const p=new THREE.Mesh(bg(w,h,d),hitboxMat);p.position.set(x,y,z);G.add(p);towerSolids.push(p)};
-  for(let m=0;m<=TN;m++){const y=m*TH,roof=m===TN,hs=m>0?((m-1)%2===0?-1:1):0;
-    for(const s of [-1,1]){const lo=(a,b)=>[Math.min(a,b),Math.max(a,b)];let [a,b]=lo(6*s,9*s);sl(-BX,BX,a,b,y);[a,b]=lo(9*s,12*s);sl(-BX,BX,a,b,y);[a,b]=lo(12*s,15*s);
-      if(hs===s){sl(-BX,-3.5,a,b,y);sl(2.5,BX,a,b,y)}else sl(-BX,BX,a,b,y)}
-    sl(-BX,-8,-6,6,y);sl(8,BX,-6,6,y);if(m===0)sl(-8,8,-6,6,y);
-    wallX(-6,-8,8,y,paraM,[],.2,1.05);wallX(6,-8,8,y,paraM,[],.2,1.05);wallZ(-8,-6,6,y,paraM,[],.2,1.05);wallZ(8,-6,6,y,paraM,[],.2,1.05);
-    proxy(16,1.05,.3,0,y+.525,-6);proxy(16,1.05,.3,0,y+.525,6);proxy(.3,1.05,12,-8,y+.525,0);proxy(.3,1.05,12,8,y+.525,0);
-    if(roof){wallX(-BZ,-BX,BX,y,paraM,[],.3,1.1);wallX(BZ,-BX,BX,y,paraM,[],.3,1.1);wallZ(-BX,-BZ,BZ,y,paraM,[],.3,1.1);wallZ(BX,-BZ,BZ,y,paraM,[],.3,1.1);continue}
-    // outer walls (entrance in the south wall on the ground floor)
-    wallX(-BZ,-BX,BX,y,wallM);wallX(BZ,-BX,BX,y,wallM,m===0?[[3.75,2.5,3]]:[]);wallZ(-BX,-BZ,BZ,y,wallM);wallZ(BX,-BZ,BZ,y,wallM);
-    for(const s of [-1,1]){const zf=9*s,za=Math.min(9*s,15*s),zb=Math.max(9*s,15*s);
-      // north/south apartment rows: front walls with open doorways onto the corridor
-      wallX(zf,-BX,-5,y,aptM,[[-14.75,1.1,2.2],[-8.25,1.1,2.2]]);wallX(zf,5,BX,y,aptM,[[8.25,1.1,2.2],[14.75,1.1,2.2]]);
-      for(const x of [-11.5,11.5])wallZ(x,za,zb,y,aptM);for(const x of [-5,5])wallZ(x,za,zb,y,wallM);
-      for(const dx of [-14.75,-8.25,8.25,14.75]){wb(1.1,2.2,1.2,dark,dx,y+1.1,zf+.75*s,0);wb(.3,.12,.06,pick(dl),dx,y+2.45,zf-.12*s,0)}
-      // lift in the back of each core, door facing west
-      const lz=10.5*s,fz=9.05*s,lc=-.5;for(const x of [2.45,-3.45])wb(.1,2.7,2.9,steelM,x,y+1.35,lz,0);wb(6,2.7,.1,steelM,lc,y+1.35,11.9*s,0);wb(5.9,.05,2.8,clampM,lc,y+.03,lz,0);wb(6,.1,2.9,steelM,lc,y+2.72,lz,0);wb(4.4,.04,1.6,liftL,lc,y+2.66,lz,0);for(let i=0;i<3;i++)wb(4.4,.04,.04,liftL,lc,y+.6+i*.6,11.8*s,0);
-      wallX(fz,-3.5,2.5,y,steelM,[[lc,2.6,2.4]],.15);for(const e of [-1,1])wb(1.2,2.35,.06,steelM,lc+e*1.6,y+1.18,fz+.1*s,0);wb(2.8,.14,.08,liftL,lc,y+2.55,fz-.06*s,0);wb(.2,.3,.05,dl[0],2.1,y+1.3,fz-.06*s,0);
-      // stairs in this core when this floor exits here
-      const sb=m%2===0?-1:1;if(s===sb){for(let i=0;i<12;i++){const h=TH*(i+1)/12;wb(.5,h,3,paraM,s<0?-3.25+i*.5:2.25-i*.5,y+h/2,13.5*s,1)}wallX(12*s,-3.5,2.5,y,wallM,[],.15,TH*.9)}}
-    // east/west flats: walk-through apartments with broken walls between them
-    for(const e of [-1,1]){const xi=11*e,xa=Math.min(xi,BX*e),xb=Math.max(xi,BX*e);
-      wallZ(xi,-6,6,y,aptM,[[-3,1.1,2.2],[3,1.1,2.2]]);for(const z of [-6,0,6])wallX(z,xa,xb,y,aptM,[[14.5*e,z===0?4.6:2.1,z===0?2.9:2.5]]);if(m<TN)for(let i=0;i<5;i++)wb(rnd(.3,.8),rnd(.15,.45),rnd(.3,.8),aptM,(14.5+(i-2)*1.1+rnd(-.3,.3))*e,y+.15,rnd(-.6,.6),0);
-      for(const zc of [-3,3]){wb(1.7,.5,2,mat(pick([0x6a4a3a,0x3a4a6a,0x7a6a5a])),16.9*e,y+.25,zc+1.4*Math.sign(zc),1);wb(.9,.75,.9,mat(0x5a4632),12.4*e,y+.375,zc-1.6*Math.sign(zc),1);
-        wb(.4,1.9,1,mat(0x4a4038),11.35*e,y+.95,zc+1.8*Math.sign(zc),1);wb(.06,1.1,2.4,glass,(BX-.13)*e,y+1.7,zc,0);wb(.5,.05,.5,dl[0],14.5*e,y+H-.03,zc,0);
-        for(let i=0;i<3;i++)wb(rnd(.2,.5),rnd(.08,.25),rnd(.2,.5),mat(0x6a645a),(14.5+rnd(-.9,.9))*e,y+.08,zc+rnd(-2,2),0)}
-      if(rand()<.5)SB.add(subPlane(1.5,.75,rand()*8|0,4,2),tagM,mtx(null,(11-.12*1)*e-(e>0?0:0),y+rnd(1.3,2),pick([-4.8,-1.4,1.4,4.8]),e>0?-Math.PI/2:Math.PI/2))}
-    // dim corridor lamps and floor number at the arrival landing
-    for(const [x,z] of [[0,-7.5],[0,7.5],[-9.5,0],[9.5,0],[-14,-7.5],[14,-7.5],[-14,7.5],[14,7.5],[9.5,-7.5],[-9.5,7.5]])wb(.6,.05,.15,clampM,x,y+H-.03,z,0);
-    const sa=m%2===0?1:-1;const ex=arrX(m)>0;SB.add(subPlane(1.1,1.1,m,8,3),numM,mtx(null,ex?4.88:-4.88,y+1.9,11*sa,ex?-Math.PI/2:Math.PI/2));
-    if(rand()<.6)SB.add(subPlane(1.5,.75,rand()*8|0,4,2),tagM,mtx(null,pick([-12,-2,7,13]),y+rnd(1.3,2),-8.88*pick([-1,1]),0))}
-  // shaft floor rubble and laundry lines
-  for(let i=0;i<14;i++)wb(rnd(.4,1.4),rnd(.2,.7),rnd(.4,1.4),mat(pick([0x5a564e,0x3a3632,0x6a4a3a])),rnd(-7,7),.15,rnd(-5,5),0);
-  const clothM=[0xd8402a,0x35d6c8,0xe8e0d4,0xffc21a,0x3a5a8a,0xff8fb0].map(c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}));
-  for(let k=1;k<TN;k++)if(rand()<.45){const y=k*TH+rnd(2.4,3.2),alongX=rand()<.5,o=alongX?rnd(-4,4):rnd(-6,6);SB.add(bg(alongX?16:12,.02,.02),mat(0x2a2a2a),mtx(null,alongX?0:o,y,alongX?o:0,alongX?0:Math.PI/2));
-    for(let i=0;i<6;i++){const t=alongX?rnd(-7,7):rnd(-5,5);SB.add(new THREE.PlaneGeometry(rnd(.4,.7),rnd(.5,.9)),pick(clothM),mtx(null,alongX?t:o,y-.4,alongX?o:t,alongX?0:Math.PI/2))}}
-  // outside: window shell, street, skyline
-  const SH=TN*TH;SB.add(boxG(36.8,SH,.3,6,6),shellM,mtx(null,0,SH/2,-BZ-.3,0));SB.add(boxG(.3,SH,30.6,6,6),shellM,mtx(null,BX+.3,SH/2,0,0));SB.add(boxG(.3,SH,30.6,6,6),shellM,mtx(null,-BX-.3,SH/2,0,0));
-  SB.add(boxG(20.5,SH,.3,6,6),shellM,mtx(null,-8.15,SH/2,BZ+.3,0));SB.add(boxG(13,SH,.3,6,6),shellM,mtx(null,11.6,SH/2,BZ+.3,0));SB.add(boxG(2.6,SH-3.2,.3,6,6),shellM,mtx(null,3.75,3.2+(SH-3.2)/2,BZ+.3,0));
+  const shellM=new THREE.MeshLambertMaterial({map:winTex(),emissive:0xffffff});shellM.emissiveMap=shellM.map;shellM.emissiveIntensity=.6;shellM.map.repeat.set(6,10);
+  TM={floorM:new THREE.MeshLambertMaterial({map:tileTex()}),wallM:new THREE.MeshLambertMaterial({map:concreteTex('#7d8288')}),paraM:new THREE.MeshLambertMaterial({map:concreteTex('#9a948a')}),aptM:new THREE.MeshLambertMaterial({map:concreteTex('#a89886')}),
+    steelM:mat(0x6a7078),dark:new THREE.MeshBasicMaterial({color:0x040506}),dl:[glow('#ffcf8a'),glow('#7ad0ff'),glow('#ff5a4a')],clampM:glow('#8a7c62'),liftL:glow('#5affc8'),liftR:glow('#ff3b3b'),glass:glow('#1d2c48'),
+    tagM:new THREE.MeshBasicMaterial({map:tagAtlas(),transparent:true,alphaTest:.3,toneMapped:false}),numM:new THREE.MeshLambertMaterial({map:numAtlas(),transparent:true,alphaTest:.3}),
+    furn:[0x6a4a3a,0x3a4a6a,0x7a6a5a,0x5a4632,0x4a4038,0x2a4a5a].map(mat),junk:mat(0x6a645a),rub:mat(0x5a564e),tape:mat(0xffc21a),tapeB:mat(0x1a1a1a),cloth:[0xd8402a,0x35d6c8,0xe8e0d4,0xffc21a,0x3a5a8a,0xff8fb0].map(c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}))};
+  const SH=TN*TH;SB.add(boxG(36.8,SH,.3,6,6),shellM,mtx(null,0,SH/2,-BZ-.3,0));SB.add(boxG(.3,SH,36.6,6,6),shellM,mtx(null,BX+.3,SH/2,0,0));SB.add(boxG(.3,SH,36.6,6,6),shellM,mtx(null,-BX-.3,SH/2,0,0));
+  SB.add(boxG(20.6,SH,.3,6,6),shellM,mtx(null,-7.9,SH/2,BZ+.3,0));SB.add(boxG(8.4,SH,.3,6,6),shellM,mtx(null,13.8,SH/2,BZ+.3,0));SB.add(boxG(3.4,SH-3.4,.3,6,6),shellM,mtx(null,7.5,3.4+(SH-3.4)/2,BZ+.3,0));
   SB.add(new THREE.PlaneGeometry(600,600),mat(0x26282c),mtx(null,0,-.06,0,0,-Math.PI/2));
   for(let i=0;i<46;i++){const a=rand()*6.28,r=rnd(70,260),h=rnd(30,170),w=rnd(14,34);SB.add(boxG(w,h,w,6,6),shellM,mtx(null,Math.cos(a)*r,h/2-1,Math.sin(a)*r,rand()*3))}
   const sky=new THREE.Mesh(new THREE.SphereGeometry(700,24,12),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,depthWrite:false,toneMapped:false,map:skyTex(['#0e0a2a','#3a2a6a','#a04a8a','#6a4a7a'],0x2a2440)}));sky.position.y=40;sky.renderOrder=-10;G.add(sky);
@@ -453,25 +476,201 @@ function buildTower(){const G=towerWorld=new THREE.Group();scene.add(G);seed=77;
   const wit=makeChar('c');wit.root.position.set(12,TN*TH,4.5);wit.root.visible=true;wit.pivot.position.set(0,0,0);G.add(wit.root);
   const hemi2=new THREE.HemisphereLight(0xa8b4cc,0x4a3e34,1.9);G.add(hemi2);const top=new THREE.DirectionalLight(0xbfd4ff,.9);top.position.set(3,200,2);G.add(top);G.add(top.target);
   const pl=new THREE.PointLight(0xffe2b8,30,18,1.5);G.add(pl);tL={hemi2,top,pl,ev:null}}
+// build every floor of this run's tower from its rolled layout
+function buildFloors(){if(floorsG){towerWorld.remove(floorsG);for(const o of floorsG.children)if(o.isMesh)o.geometry.dispose()}
+  const G=floorsG=new THREE.Group();towerWorld.add(G);const T=TM,H=TH-.35;
+  const run=(a0,a1,ops,h,fn)=>{let a=a0;for(const [c,w,oh] of [...ops].sort((p,q)=>p[0]-q[0])){const b=c-w/2;if(b>a)fn(a,b,0,h);if(oh<h)fn(b,c+w/2,oh,h);a=c+w/2}if(a1>a)fn(a,a1,0,h)};
+  const wallZ=(x,z0,z1,y,m,ops=[],t=.2,h=H)=>run(z0,z1,ops,h,(a,b,y0,y1)=>wb(t,y1-y0,b-a,m,x,y+(y0+y1)/2,(a+b)/2));
+  const wallX=(z,x0,x1,y,m,ops=[],t=.2,h=H)=>run(x0,x1,ops,h,(a,b,y0,y1)=>wb(b-a,y1-y0,t,m,(a+b)/2,y+(y0+y1)/2,z));
+  const edgeWall=(key,y,m,ops,t,h)=>{const v=key[0]==='v',[a,b]=key.slice(1).split('_').map(Number);if(v){const x=G0+CS*(a+1),z0=G0+CS*b;wallZ(x,z0,z0+CS,y,m,ops.map(o=>[z0+1.5+(o[3]||0),o[1],o[2]]),t,h)}
+    else{const z=G0+CS*(b+1),x0=G0+CS*a;wallX(z,x0,x0+CS,y,m,ops.map(o=>[x0+1.5+(o[3]||0),o[1],o[2]]),t,h)}};
+  const edgeMid=key=>{const v=key[0]==='v',[a,b]=key.slice(1).split('_').map(Number);return v?[G0+CS*(a+1),ccz(b),true]:[ccx(a),G0+CS*(b+1),false]};
+  for(let m=0;m<=TN;m++){const y=m*TH,roof=m===TN,L=TW.L[m],hb=m>0?TW.L[m-1].holes:[];
+    // floor slabs (stair wells and ceiling holes left open)
+    for(let r=0;r<GN;r++)for(let c=0;c<GN;c++){const t=ctype(c,r);if(t==='S'&&m>0)continue;const x=ccx(c),z=ccz(r);
+      const stairHole=m>0&&((r===1&&(c===4||c===5))||(r===10&&(c===6||c===7)));if(stairHole)continue;
+      if(hb.some(h=>h[0]===c&&h[1]===r)){for(const [dx,dz,w,d] of [[-1.15,0,.7,3],[1.15,0,.7,3],[0,-1.15,1.6,.7],[0,1.15,1.6,.7]])wb(w,.35,d,T.floorM,x+dx,y-.175,z+dz);
+        for(let i=0;i<6;i++)wb(frnd(.15,.4),frnd(.1,.3),frnd(.15,.4),T.rub,x+frnd(-1.3,1.3)*(Math.random()<.5?1:-1),y+.05,z+frnd(-1.3,1.3),0);continue}
+      wb(CS,.35,CS,T.floorM,x,y-.175,z)}
+    // shaft parapets (every floor and the roof)
+    for(const [x,z,w,d] of [[0,-6,12,.2],[0,6,12,.2],[-6,0,.2,12],[6,0,.2,12]])wb(w,1.05,d,T.paraM,x,y+.525,z);
+    if(roof){wallX(-BZ,-BX,BX,y,T.paraM,[],.3,1.1);wallX(BZ,-BX,BX,y,T.paraM,[],.3,1.1);wallZ(-BX,-BZ,BZ,y,T.paraM,[],.3,1.1);wallZ(BX,-BZ,BZ,y,T.paraM,[],.3,1.1);
+      for(const core of ['N','S']){const [x,z]=mirXZ(core,-3,-13.5);wb(6.2,1.1,.2,T.paraM,x,y+.55,z+(core==='N'?1.5:-1.5))}continue}
+    // outer walls with windows; ground floor door in the south wall
+    for(let i=0;i<GN;i++){const a=ccx(i);for(const s of [-1,1]){const ent=m===0&&s===1&&i===8;wallX(s*BZ,a-1.5,a+1.5,y,T.wallM,ent?[[a,2.6,3]]:[[a,1.4,2.3]],.2);if(!ent)wb(1.4,1.2,.05,T.glass,a,y+1.7,s*(BZ-.05),0)
+      wallZ(s*BX,a-1.5,a+1.5,y,T.wallM,[[a,1.4,2.3]],.2);wb(.05,1.2,1.4,T.glass,s*(BX-.05),y+1.7,a,0)}}
+    // interior walls from the dice
+    for(const key in L.E){const t=L.E[key];if(t<1||t>3)continue;const [mx,mz,v]=edgeMid(key);const pa=v?[(mx-G0)/CS-.5|0,(mz-G0)/CS|0]:[(mx-G0)/CS|0,(mz-G0)/CS-.5|0];
+      const apt=ctype(...pa)==='A'||ctype(...(v?[pa[0]+1,pa[1]]:[pa[0],pa[1]+1]))==='A',mat_=apt?T.aptM:T.wallM;
+      if(t===1)edgeWall(key,y,mat_,[]);else if(t===2){edgeWall(key,y,mat_,[[0,1.1,2.2]]);wb(v?.06:.3,.1,v?.3:.06,pick(T.dl),mx,y+2.4,mz,0)}
+      else{const off=frnd(-.25,.25);edgeWall(key,y,mat_,[[0,2.1,frnd(2.3,2.9),off]]);for(let i=0;i<5;i++)wb(frnd(.2,.5),frnd(.1,.35),frnd(.2,.5),T.rub,mx+(v?frnd(-.8,.8):frnd(-1,1)),y+.1,mz+(v?frnd(-1,1):frnd(-.8,.8)),0)}}
+    // cores: switchback stairs, mid landing, lift
+    for(const core of ['N','S']){const f=(x,z)=>mirXZ(core,x,z),sz=core==='N'?1:-1;
+      for(let i=0;i<12;i++){const h=2*(i+1)/12;let [x,z]=f(-6+.25+i*.5,-16.5);wb(.5,.3,2.6,T.paraM,x,y+h-.15,z,1);[x,z]=f(-.25-i*.5,-13.5);wb(.5,.3,2.6,T.paraM,x,y+2+h-.15,z,1)}
+      let [x,z]=f(1.5,-15);wb(3,.3,6,T.paraM,x,y+1.85,z,1);[x,z]=f(-3,-15);wb(6,H,.15,T.wallM,x,y+H/2,z,1);
+      if(!L.stairs[core]){for(let i=0;i<10;i++){[x,z]=f(frnd(-5.5,-1),frnd(-17.5,-15.5));wb(frnd(.4,1),frnd(.3,.9),frnd(.4,1),T.rub,x,y+frnd(.2,1.2),z,0)}[x,z]=f(-6.1,-16.5);wb(.1,.3,2.4,T.tape,x,y+1.2,z,0)}
+      // lift cab across both lift cells, doors onto the corridor
+      const on=L.lift[core];[x,z]=f(-3,-10.5);wb(5.9,.05,2.8,T.clampM,x,y+.03,z,0);wb(6,.1,3,T.steelM,x,y+2.72,z,0);wb(4.4,.04,1.6,on?T.liftL:T.liftR,x,y+2.66,z,0);
+      [x,z]=f(-3,-9.05);wallX(z,x-3,x+3,y,T.steelM,[[x,2.6,2.4]],.15);
+      if(on)for(const e of [-1,1])wb(1.2,2.35,.06,T.steelM,x+e*1.6,y+1.18,z+.1*sz,0);else wb(2.6,2.35,.06,T.steelM,x,y+1.18,z,0);
+      wb(2.8,.14,.08,on?T.liftL:T.liftR,x,y+2.55,z-.06*sz,0);
+      // floor number on the lobby wall
+      [x,z]=f(-8.88,-10.5);SB.add(subPlane(1.1,1.1,m,8,3),T.numM,mtx(null,x,y+1.9,z,core==='N'?Math.PI/2:-Math.PI/2))}
+    // blockades in corridor cells
+    for(const key of L.blocked){const [c,r]=key.split(',').map(Number),x=ccx(c),z=ccz(r);
+      if(Math.random()<.5){for(let i=0;i<5;i++)wb(.62,frnd(.7,1.5),.7,pick(T.furn),x+(i-2)*.58,y+.6,z+frnd(-.35,.35),0);wb(3,.28,.1,T.tape,x,y+1.65,z+.45,0);wb(3,.28,.1,T.tapeB,x,y+1.95,z+.45,0)}
+      else{wb(2.2,2.2,.8,T.rub,x,y+1.1,z,0);for(let i=0;i<7;i++)wb(frnd(.4,.9),frnd(.3,.7),frnd(.4,.9),T.rub,x+frnd(-1.3,1.3),y+.3,z+frnd(-1.3,1.3),0)}}
+    // ceiling holes: rubble ramp and a ladder up through the slab
+    for(const [c,r] of L.holes){const x=ccx(c),z=ccz(r);for(let i=0;i<8;i++)wb(frnd(.3,.8),frnd(.2,.6),frnd(.3,.8),T.rub,x+frnd(-1,1),y+.25,z+frnd(-1,1),0);
+      for(const e of [-.3,.3])wb(.06,TH+.6,.06,T.steelM,x+e,y+(TH+.6)/2,z,0);for(let i=0;i<9;i++)wb(.6,.05,.05,T.steelM,x,y+.4+i*.45,z,0)}
+    // furniture, lamps and tags in the flats; lamps in the corridors
+    for(let r=0;r<GN;r++)for(let c=0;c<GN;c++){const t=ctype(c,r),x=ccx(c),z=ccz(r);
+      if(t==='C')wb(.6,.05,.15,T.clampM,x,y+H-.03,z,0);
+      if(t!=='A'||hb.some(h=>h[0]===c&&h[1]===r)||L.holes.some(h=>h[0]===c&&h[1]===r))continue;
+      if(rand()<.5)wb(.5,.05,.5,T.dl[0],x,y+H-.03,z,0);
+      if(rand()<.55){const sx=rand()<.5?-1:1,sz2=rand()<.5?-1:1,kind=rand();if(kind<.35)wb(1.3,.5,.9,pick(T.furn),x+sx*.75,y+.25,z+sz2*.95,1);else if(kind<.6)wb(.8,.75,.8,pick(T.furn),x+sx*.95,y+.375,z+sz2*.95,1);
+        else if(kind<.8)wb(.5,1.8,.5,pick(T.furn),x+sx*1.1,y+.9,z+sz2*1.1,1);else for(let i=0;i<3;i++)wb(rnd(.2,.5),rnd(.08,.25),rnd(.2,.5),T.junk,x+sx*rnd(.6,1.2),y+.08,z+sz2*rnd(.6,1.2),0)}}
+    if(m>0&&rand()<.5){const yy=y+rnd(2.4,3.2),alongX=rand()<.5,o=alongX?rnd(-5,5):rnd(-5,5);SB.add(bg(12,.02,.02),mat(0x2a2a2a),mtx(null,alongX?0:o,yy,alongX?o:0,alongX?0:Math.PI/2));
+      for(let i=0;i<5;i++){const t=rnd(-5,5);SB.add(new THREE.PlaneGeometry(rnd(.4,.7),rnd(.5,.9)),pick(T.cloth),mtx(null,alongX?t:o,yy-.4,alongX?o:t,alongX?0:Math.PI/2))}}
+    if(rand()<.6)SB.add(subPlane(1.5,.75,rand()*8|0,4,2),T.tagM,mtx(null,pick([-12,-2,7,13]),y+rnd(1.3,2),-8.88,0))}
+  for(let i=0;i<14;i++)wb(rnd(.4,1.4),rnd(.2,.7),rnd(.4,1.4),pick(T.furn),rnd(-5,5),.15,rnd(-5,5),0);
+  SB.flush(G)}
 function towerLights(ev){if(!tL)return;tL.ev=ev;const b=ev==='blackout';tL.hemi2.intensity=b?.2:1.9;tL.top.intensity=b?.12:.9;tL.pl.color.set(b?0xff3030:0xffe2b8);tL.pl.intensity=b?16:30}
 function towerMode(on){if(!citySolids)citySolids=solids;if(on&&!towerWorld)buildTower();world.visible=!on;if(towerWorld)towerWorld.visible=on;solids=on?towerSolids:citySolids;
   if(on){scene.fog.color.set(0x15171d);scene.background.set(0x0c0d12);scene.fog.near=4;scene.fog.far=80;renderer.toneMappingExposure=1.15;towerLights(null)}else{scene.fog.near=45;scene.fog.far=420}}
 function dropDress(k){const G=dress.get(k);if(!G)return;dress.delete(k);towerWorld.remove(G);for(const o of G.children)if(o.isMesh&&o.userData.merged)o.geometry.dispose();
   towerSolids=towerSolids.filter(m=>{let o=m;while(o){if(o===G)return false;o=o.parent}return true});if(M.tower)solids=towerSolids}
-function blockade(r,y){const e=r.startsWith('east')?1:-1;
-  if(/Hall/.test(r)){for(let i=0;i<5;i++)wb(.62,frnd(.7,1.5),.7,mat(fpick([0x5a3a2a,0x3a3a3a,0x7a2a22,0x2a4a5a])),(8.35+i*.58)*e,y+.6,frnd(-.35,.35),0);wb(3,.28,.1,mat(0xffc21a),9.5*e,y+1.65,.45,0);wb(3,.28,.1,mat(0x1a1a1a),9.5*e,y+1.95,.45,0)}
-  else{wb(2.3,2.3,.6,mat(0x5a564e),14.5*e,y+1.15,0,0);for(let i=0;i<6;i++)wb(frnd(.4,.9),frnd(.3,.7),frnd(.4,.9),mat(fpick([0x6a645a,0x4a4036])),(14.5+frnd(-1.3,1.3))*e,y+.3,frnd(-1.2,1.2),0)}}
-function dressFloor(st,blocked){const k=st.k;dropDress(k);const G=new THREE.Group();towerWorld.add(G);dress.set(k,G);solids=towerSolids;
-  const p=TW.paths.find(q=>q.k===k),y=k*TH,bo=st.ev==='blackout',sc=bo?glow('#ff2a2a'):glow('#ffd9a0');
+function dressFloor(st,p){const k=st.k,key=st.d;dropDress(key);const G=new THREE.Group();towerWorld.add(G);dress.set(key,G);G.userData.k=k;solids=towerSolids;
+  p=p||st.p||TW.paths.find(q=>q.k===k&&q.cells);const y=k*TH,bo=st.ev==='blackout',sc=bo?glow('#ff2a2a'):glow('#ffd9a0');
   if(p)for(let i=1;i<p.P.length;i++){const a=p.P[i-1],b=p.P[i];if(Math.abs(a.y-y)>.1||Math.abs(b.y-y)>.1)continue;const L=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.floor(L/(bo?6:3))),ax=Math.abs(b.x-a.x)>Math.abs(b.z-a.z);
     for(let j=0;j<=n;j++){const t=j/n;wb(ax?1.2:.16,.05,ax?.16:1.2,sc,a.x+(b.x-a.x)*t,y+TH-.38,a.z+(b.z-a.z)*t,0)}}
-  for(const r of blocked||[])blockade(r,y);
   SB.flush(G);for(const o of G.children)o.userData.merged=true;
   const F=towerFrame(st.d);for(const [type,x,z,h] of st.cv){const g=makeCover(type,h||3,false);g.position.copy(wpos(F,x,z));g.rotation.y=yawT(F);G.add(g)}
   return G}
-const ROUTES={eastHall:['EAST HALL','Corridor over the shaft','Weapon crate'],westHall:['WEST HALL','Corridor over the shaft','Weapon crate'],
- eastFlats:['EAST FLATS','Through the broken walls','Rescues pay double'],westFlats:['WEST FLATS','Through the broken walls','Rescues pay double'],
- lift:['LIFT','Skip this floor','Elite ambush · no perk'],sprint:['STAIRWELL CLEAR','Sprint up 2 floors','No fights · no Supply']};
+const ROUTES={stairsN:['NORTH STAIRS','Up the north stairwell','Weapon crate'],stairsS:['SOUTH STAIRS','Up the south stairwell','Weapon crate'],
+ liftN:['NORTH LIFT','Skip a floor','Elite ambush · no perk'],liftS:['SOUTH LIFT','Skip a floor','Elite ambush · no perk'],
+ hole0:['CEILING HOLE','Climb into the flat above','Rescues pay double'],hole1:['CEILING HOLE','Climb into the flat above','Rescues pay double'],
+ climb2:['STACKED HOLES','Climb 2 floors at once','No fights · no Supply'],sprint:['STAIRWELL CLEAR','Sprint up 2 floors','No fights · no Supply'],ambush:['LIFT AMBUSH','Elite squad waiting','']};
+const swapPop=p=>p;const mirP=(p)=>p;
+// world point -> coordinates relative to a rail frame [right, ahead, pop, up]
+const relW=(F,x,z,y,pop)=>{const dx=x-F.P.x,dz=z-F.P.z;return[dx*F.R.x+dz*F.R.z,dx*F.T.x+dz*F.T.z,pop,y-F.P.y]};
+function curStopF(){const st=M.stopObjs[Math.min(stopIdx,M.stopObjs.length-1)];return st?towerFrame(st.d):null}
+const droneSlot=()=>{if(!M.tower)return[frnd(-4,4),frnd(10,13),'fly',frnd(3,5)];const F=curStopF(),st=M.stopObjs[Math.min(stopIdx,M.stopObjs.length-1)];
+  if(st&&st.shaft)return relW(F,frnd(-4.5,4.5),frnd(-4.5,4.5),F.P.y+frnd(.5,3),'shaft');return[frnd(-2,2),frnd(6,10),'fly',frnd(1.5,2.6)]};
+const isBossK=k=>(k+1)%5===0;
+// all the ways up from floor k for a given arrival
+function exitsFor(k,arr){const L=TW.L[k],out=[],last=k===TN-1;
+  for(const core of ['N','S']){if(!L.stairs[core]||(arr.type==='stairs'&&arr.core===core))continue;const ex={id:'stairs'+core,kind:'stairs',core};const cells=routeCells(k,arr,ex);if(cells&&cells.length>=3)out.push(Object.assign(ex,{cells}))}
+  if(!last)for(const core of ['N','S']){if(!L.lift[core]||(arr.type==='lift'&&arr.core===core)||k+1>=TN-1||isBossK(k+1))continue;const ex={id:'lift'+core,kind:'lift',core};const cells=routeCells(k,arr,ex);if(cells&&cells.length>=3)out.push(Object.assign(ex,{cells}))}
+  if(!last)L.holes.forEach((h,i)=>{if(arr.cell&&arr.cell[0]===h[0]&&arr.cell[1]===h[1])return;const ex={id:'hole'+i,kind:'hole',cell:h};const cells=routeCells(k,arr,ex);if(cells&&cells.length>=3)out.push(Object.assign(ex,{cells}))});
+  if(!out.length)for(const core of ['N','S']){const ex={id:'stairs'+core,kind:'stairs',core};const cells=routeCells(k,arr,ex);if(cells&&cells.length>=1&&!(arr.type==='stairs'&&arr.core===core&&cells.length<2))out.push(Object.assign(ex,{cells}))}
+  if(!out.length){const core=arr.core||'N';out.push({id:'stairs'+core,kind:'stairs',core,cells:[LOBBY[core]]})}
+  return out}
+const shaftSide=(c,r)=>ctype(c,r)==='C'&&D4.some(([dc,dr])=>inG(c+dc,r+dr)&&ctype(c+dc,r+dr)==='S');
+// pick the fight spot along the route and place enemies where you can actually see them
+function towerStop(k,p,ambush){const disp=k+1,isBoss=isBossK(k),cells=p.cells,L=TW.L[k],y=k*TH,hole=p.ex.kind==='hole';
+  const pass=t=>t===0||t===2||t===3,okc=(c,r)=>inG(c,r)&&/[CAL]/.test(ctype(c,r))&&!L.blocked.has(ck(c,r))&&!isHoleBelow(k,c,r);
+  let best=-1,bi=0;const maxI=cells.length>9&&!isBoss?6:cells.length-1;for(let i=0;i<=maxI;i++){const a=cells[i],b=cells[i+1]||cells[i-1];if(!b)continue;const dc=Math.sign(cells[i+1]?b[0]-a[0]:a[0]-b[0]),dr=Math.sign(cells[i+1]?b[1]-a[1]:a[1]-b[1]);
+    let run=0;for(let j=1;j<=4;j++){const c=a[0]+dc*j,r=a[1]+dr*j,pc=a[0]+dc*(j-1),pr=a[1]+dr*(j-1);if(!okc(c,r)||!pass(L.E[ek(pc,pr,c,r)]))break;run++}
+    const across=shaftSide(...a)&&((dc!==0&&(a[1]===3||a[1]===8))||(dr!==0&&(a[0]===3||a[0]===8)));const mid=1-Math.abs(i/(cells.length-1||1)-.5);
+    const sc=run*1.2+(across?(isBoss?8:2.5):0)+mid*1.5+(i===0&&cells.length>2?-2:0)+Math.random()*.6;if(sc>best){best=sc;bi=i}}
+  const a=cells[bi],nb=cells[bi+1]||cells[bi-1]||a,fw=cells[bi+1]?1:-1;let dc=Math.sign((nb[0]-a[0])*fw),dr=Math.sign((nb[1]-a[1])*fw);if(!dc&&!dr)dr=-1;
+  const pi=p.cellPt[bi],d=p.d0+p.cum[Math.min(pi,p.cum.length-1)]+(cells[bi+1]?.6:0);
+  const st={k,d,bi,p,route:ambush?'ambush':p.ex.id,ev:null,cv:[],sp:[],w:null,tbm:1,rescue:hole?2:1,mir:false};const F=towerFrame(d);
+  // candidate spots: straight ahead, across the shaft (this floor and the ones above/below), and side rooms
+  const ahead=[];let open=true;for(let j=1;j<=4;j++){const c=a[0]+dc*j,r=a[1]+dr*j,pc=a[0]+dc*(j-1),pr=a[1]+dr*(j-1);if(!okc(c,r))break;const t=L.E[ek(pc,pr,c,r)];if(!pass(t))break;if(t!==0)open=false;
+    const lat=open?frnd(-.8,.8):0,x=ccx(c)+(dr!==0?lat:0)+(dc!==0?frnd(-.4,.4):0),z=ccz(r)+(dc!==0?lat:0)+(dr!==0?frnd(-.4,.4):0);ahead.push(relW(F,x,z,y,'up'))}
+  const across=[];if(shaftSide(...a)){const opp=c=>c===3?8:c===8?3:c;
+    const cand=[];if(dc!==0&&(a[1]===3||a[1]===8))for(let c=3;c<=8;c++)cand.push([c,opp(a[1])]);if(dr!==0&&(a[0]===3||a[0]===8))for(let r=3;r<=8;r++)cand.push([opp(a[0]),r]);
+    for(const [c,r] of cand){const q=relW(F,ccx(c),ccz(r),y,'up');if(q[1]>2)for(const yo of [0,4,-4]){if(yo>0&&k+1>TN-1)continue;if(yo<0&&k<1)continue;across.push([q[0],q[1],'up',yo])}}}
+  st.shaft=across.length>0;
+  const side=[];for(const [sc_,sr] of [[dr,-dc],[-dr,dc]]){const c=a[0]+sc_,r=a[1]+sr;if(!okc(c,r))continue;const t=L.E[ek(a[0],a[1],c,r)];if(!pass(t))continue;const f=t===0?1.1:t===3?.8:.4;
+    side.push(relW(F,ccx(c)+dc*f-sc_*.3,ccz(r)+dr*f-sr*.3,y,'up'))}
+  if(!ahead.length)ahead.push([0,6,'up',0]);
+  const pickAhead=(min=0)=>fpick(ahead.slice(Math.min(min,ahead.length-1)));
+  const coverFor=q=>{const L2=Math.hypot(q[0],q[1])||1;st.cv.push([fpick(['crate','cart','sofa','crate']),q[0]-q[0]/L2*.8,q[1]-q[1]/L2*.8])};
+  const covered=new Set();const useAhead=q=>{const key=q[0].toFixed(1)+q[1].toFixed(1);if(!covered.has(key)&&q[1]>1.5){covered.add(key);coverFor(q)}return q};
+  const look=()=>{const qs=st.sp.filter(s=>s.pos[2]!=='shaft'&&s.pos[2]!=='fly').map(s=>s.pos);if(!qs.length)return 0;let mx=0,mz=0;for(const q of qs){mx+=q[0];mz+=q[1]}return THREE.MathUtils.clamp(-Math.atan2(mx/qs.length,Math.max(.5,mz/qs.length)),-.6,.6)};
+  const fin=()=>{st.look=look();st.tbm*=TW.tbMul||1;return st};
+  if(isBoss){const last=disp===TN,b=last?'walker':TW.lts[(disp/5|0)-1];
+    const names={walker:'BRICKLAYER',flyer:'STATIC SAINT',bomber:'MOTHER CINDER',perch:'LONGSHOT VEY'};
+    const acr0=across.filter(q=>!q[3]),far=acr0.length?acr0[acr0.length>>1]:pickAhead(2);
+    const pos={walker:far,flyer:st.shaft?relW(F,0,0,y+1.5,'shaft'):[0,8,'fly',2],bomber:far,perch:across.find(q=>q[3]===4)||far}[b];
+    st.boss={b,name:last?'THE KILN KING':names[b],hp:(last?44:{walker:22,flyer:26,bomber:24,perch:14}[b])+Math.round(k*.3),pos:[pos[0],pos[1]+(b==='perch'?.25:0),'up',pos[3]||0],
+      minions:last?'Gn':{walker:'gG',flyer:'dd',bomber:'gn',perch:'gG'}[b],slots:(acr0.length?acr0.slice(0,4):[]).concat(ahead.map(useAhead)),final:last};
+    if(b==='flyer')st.boss.pos=pos;
+    const per=[4,8,0].map(yo=>across.find(q=>q[3]===yo&&q!==pos)||across.find(q=>q[3]===yo)).filter(Boolean);st.perch=(per.length?per:[far]).map(q=>[q[0],q[1],q[3]||0]);
+    st.time=60+6*(TW.perk.clock||0)+(TW.timeAdd||0);st.w=last?'lmg':fpick(['shotgun','revolver','ar']);st.sp=[];return fin()}
+  const n=Math.min(9,3+Math.floor(k/2.5)),pool=['g','g','g'];if(k>=1)pool.push('r');if(k>=2)pool.push('G');if(k>=3)pool.push('d');if(k>=4)pool.push('n');if(k>=6)pool.push('h');if(k>=8&&across.length)pool.push('s','G');
+  if(!across.length)pool.push('r','g');
+  let ros=[];for(let i=0;i<n;i++)ros.push(fpick(pool));
+  if(ambush)ros=['G','G','r','G',...ros.slice(0,Math.max(1,n-3))];
+  if(k>=2&&!ambush&&Math.random()<.35)st.ev=fpick(across.length?['blackout','lockdown','nest']:['blackout','lockdown']);
+  if(st.ev==='nest')ros.push('s','s');if(st.ev==='lockdown')st.tbm*=2;
+  const civ=hole?2:ambush?0:1;for(let i=0;i<civ;i++)ros.splice(1+Math.floor(Math.random()*ros.length),0,'c');
+  const used={};let t=.5;
+  for(const ch of ros){let pos;
+    if(ch==='d')pos=st.shaft?relW(F,frnd(-4.5,4.5),frnd(-4.5,4.5),y+frnd(.5,3),'shaft'):[frnd(-1.5,1.5),frnd(5,9),'fly',frnd(1.4,2.4)];
+    else if(ch==='s')pos=across.length?fpick(across.filter(q=>q[3]>0).concat(across)):useAhead(pickAhead(ahead.length-1));
+    else if(ch==='r')pos=Math.random()<.7||!side.length?useAhead(pickAhead(0)):fpick(side);
+    else if(ch==='c')pos=side.length&&Math.random()<.4?fpick(side):useAhead(pickAhead(0));
+    else{const roll=Math.random();pos=across.length&&roll<.5?fpick(across):side.length&&roll<.65?fpick(side):useAhead(pickAhead(0))}
+    pos=pos.slice();if(pos[2]!=='shaft'&&pos[2]!=='fly'){const key=pos.join();if(used[key]!==undefined&&t-used[key]<3)t=used[key]+3;used[key]=t}
+    st.sp.push({ch,pos,t});t+=frnd(.6,1.1)}
+  if(p.ex.kind==='stairs'||Math.random()<.3+.25*(TW.perk.scav||0)+(TW.crate||0))st.w=fpick(['revolver','smg','shotgun','ar','lmg']);
+  st.time=Math.round((12+ros.length*3.2)*(st.ev==='lockdown'?.65:1))+6*(TW.perk.clock||0)+(TW.timeAdd||0);return fin()}
+const lastD=()=>{const p=TW.paths[TW.paths.length-1];return p?p.d1:-12};
+function addFloor(k,arr,ex){const p=buildFloorPath(k,arr,ex,lastD(),ex.cells);TW.paths.push(p);return p}
+const arrAfter=(ex)=>ex.kind==='stairs'?{type:'stairs',core:ex.core}:ex.kind==='lift'?{type:'lift',core:ex.core}:{type:'hole',cell:ex.cell};
+function startTower(){TW={k:0,cleared:0,perk:{},lts:['walker','flyer','bomber','perch'].sort(()=>Math.random()-.5),armor:0,skipPerk:false,paths:[],jumps:[],blocked:{},fought:0};TW.L=genLayouts();if(!towerWorld)buildTower();buildFloors();towerBegin(0)}
+// choose the default way up: on boss floors the one with the best arena, otherwise stairs first
+function planFloor(k,arr,ambush,pref){let exs=exitsFor(k,arr);if(k===TN-1)exs=exs.filter(e=>e.kind==='stairs').concat(exs.length?[]:exitsFor(k,arr));
+  let ex=pref!=null?exs[pref%exs.length]:exs.find(e=>e.kind==='stairs')||exs[0];
+  if(isBossK(k)){let bs=-1;for(const e of exs){const sc=e.cells.filter(c=>shaftSide(...c)).length;if(sc>bs){bs=sc;ex=e}}}
+  return{exs,ex}}
+function towerBegin(k0,pref){for(const k of [...dress.keys()])dropDress(k);TW.paths=[];TW.jumps=[];M.stopObjs=[];M.endD=null;TW.cleared=k0;TW.k=k0;
+  const arr=k0===0?{type:'start'}:{type:'stairs',core:Math.random()<.5?'N':'S'};if(typeof pref==='string')pref=['eastHall','westHall','eastFlats','westFlats'].indexOf(pref);
+  const {ex}=planFloor(k0,arr,false,pref>=0?pref:null);const p=buildFloorPath(k0,arr,ex,-12+(k0===0?0:0),ex.cells);if(k0>0){p.d0=-12;}TW.paths.push(p);
+  const st=towerStop(k0,p);M.stopObjs.push(st);dressFloor(st);dist=-12+(k0===0?0:0);towerLights(null);TW.cur={k:k0,arr,ex}}
+function towerAfterClear(st){TW.fought++;if(st.boss)TW.bossKills=(TW.bossKills||0)+1;towerLights(null);
+  if(st.boss&&st.boss.final){TW.cleared=st.k+1;const ex=TW.cur.ex,rp=roofPath(ex.core||'N',lastD());TW.paths.push(rp);M.endD=rp.d1;setTimeout(()=>showMsg('ROOF ACCESS','Get the witness to the medivac!',2.4,S.hud2),1500);return}
+  // long routes are split into legs: another fight and another choice before you reach the way up
+  const p=st.p,left=p&&p.cells?p.cells.length-1-st.bi:0;
+  if(!st.boss&&left>=5&&(st.leg||0)<2&&p.ex.kind!=='lift'){newLeg(st);return}
+  TW.cleared=st.k+1;const perk=!TW.skipPerk&&((st.k+1)%2===0||!!st.boss);TW.skipPerk=false;
+  if(perk){mode='perk';setTimeout(()=>{if(state==='play'&&mode==='perk')openPerks()},1100)}else nextFloor()}
+function cutPaths(d0){TW.paths=TW.paths.filter(q=>q.d0<d0-1e-6);TW.jumps=TW.jumps.filter(j=>j.d<d0)}
+function newLeg(st){const k=st.k,F=towerFrame(st.d),cell=st.p.cells[st.bi],arr={type:'cell',cell,pos:[F.P.x,F.P.z]};cutPaths(st.d+1e-3);
+  const exs=exitsFor(k,arr).filter(e=>e.cells.length>=2);if(!exs.length)exs.push(Object.assign({},TW.cur.ex,{cells:st.p.cells.slice(st.bi)}));
+  const ex=exs.find(e=>e.id===TW.cur.ex.id)||exs[0];const p=buildFloorPath(k,arr,ex,st.d+1e-3,ex.cells);TW.paths.push(p);
+  const st2=towerStop(k,p);st2.leg=(st.leg||0)+1;M.stopObjs.push(st2);dressFloor(st2);TW.cur={k,arr,ex};
+  showMsg('KEEP MOVING','Floor '+(k+1)+' isn’t clear yet',1.4,'#ffc21a');
+  const opts=[ex,...exs.filter(e=>e!==ex)].slice(0,3);TW.opts=opts;
+  if(opts.length>1){mode='perk';setTimeout(()=>{if(state!=='play'||mode!=='perk')return;openChoice('route',opts.map(o=>o.id),{k,t:0,deadline:1e9,arr,d0:p.d0,hold:true});const c0=choice;setTimeout(()=>{if(choice===c0)pickChoice(0)},9000)},900)}else{mode='move';speed=0}}
+// the floor you land on depends on the way up you took from the last one
+function nextFloor(){const prev=TW.cur,k=TW.cleared,arr=arrAfter(prev.ex),ambush=false;mode='move';speed=0;
+  const {exs,ex}=planFloor(k,arr,ambush);const p=addFloor(k,arr,ex);if(arr.type==='hole')TW.jumps.push({d:p.d0,msg:['CLIMBING','FLOOR '+(k+1)],col:'#8aff6a'});if(arr.type==='lift')TW.jumps.push({d:p.d0,msg:['LIFT ARRIVING','FLOOR '+(k+1)],col:'#ffc21a'});
+  const st=towerStop(k,p,ambush);M.stopObjs.push(st);dressFloor(st);for(const [kk,G] of [...dress])if(G.userData.k<k-1)dropDress(kk);TW.cur={k,arr,ex};
+  if(isBossK(k)){setTimeout(()=>showMsg(st.boss.final?'TOP FLOOR':'LIEUTENANT','FLOOR '+(k+1)+' · '+st.boss.name,2.2,'#ff3b3b'),1300);return}
+  // options: up to 3 ways up, sometimes a stairwell sprint or a stacked-hole climb
+  let opts=[ex,...exs.filter(e=>e!==ex)].slice(0,3);const L=TW.L,extra=[];
+  for(const e of exs){if(e.kind==='stairs'){const sn=fpick([2,3]);let ok=k+sn<TN;for(let i=1;i<sn;i++)if(!L[k+i]||!L[k+i].stairs[e.core]||isBossK(k+i))ok=false;if(ok)extra.push(Object.assign({},e,{id:'sprint',kind:'sprint',sn}))}
+    if(e.kind==='hole'&&k+2<TN&&!isBossK(k+1)&&L[k+1].holes.some(h=>h[0]===e.cell[0]&&h[1]===e.cell[1]))extra.push(Object.assign({},e,{id:'climb2',kind:'climb2'}))}
+  if(extra.length&&Math.random()<.45){const x=fpick(extra);opts=opts.slice(0,2).concat([x])}
+  TW.opts=opts;setTimeout(()=>{if(state==='play'&&mode==='move')openChoice('route',opts.map(o=>o.id),{k,t:7,deadline:p.d0+1.5,sn:(opts.find(o=>o.sn)||{}).sn,arr,d0:p.d0})},1300)}
+function pickChoice(i){if(!choice)return;const c=choice;const id=c.opts[i];closeChoice();
+  if(c.kind==='perk'){TW.perk[id]=(TW.perk[id]||0)+1;PERKS[id].a&&PERKS[id].a();showMsg(PERKS[id].n,PERKS[id].d,1.6,S.hud2);sfx.pickup();hudDirty=true;nextFloor();return}
+  if(c.hold){mode='move';speed=0}const k=c.k,cur=M.stopObjs[stopIdx];if(!cur||cur.k!==k)return;sfx.pickup();const o=TW.opts[i],arr=c.arr;
+  if(o===TW.cur.ex){showMsg(ROUTES[id][0],ROUTES[id][1]+' · '+ROUTES[id][2],1.4,S.hud2);return}
+  cutPaths(c.d0);dropDress(cur.d);const addAt=(kk,a,e)=>{const p=buildFloorPath(kk,a,e,TW.paths.length&&TW.paths[TW.paths.length-1].d0>=c.d0?lastD():c.d0,e.cells);TW.paths.push(p);return p};
+  if(o.kind==='lift'){addAt(k,arr,o);const a2={type:'lift',core:o.core},pl=planFloor(k+1,a2,true),p2=addFloor(k+1,a2,pl.ex);TW.jumps.push({d:p2.d0,msg:['LIFT ARRIVING','FLOOR '+(k+2)+' · ELITE AMBUSH']});
+    const st=towerStop(k+1,p2,true);M.stopObjs[stopIdx]=st;dressFloor(st);TW.cur={k:k+1,arr:a2,ex:pl.ex};TW.skipPerk=true;score+=1000;showMsg('LIFT','Shortcut +1000 · brace for an ambush',1.6,'#ffc21a');return}
+  if(o.kind==='sprint'){const base=exitsFor(k,arr).find(e=>e.id==='stairs'+o.core)||o;addAt(k,arr,base);for(let j=1;j<o.sn;j++){const tp=transitPath(k+j,o.core,lastD());TW.paths.push(tp)}
+    const a2={type:'stairs',core:o.core},kk=k+o.sn,pl=planFloor(kk,a2,false),p2=addFloor(kk,a2,pl.ex);const st=towerStop(kk,p2);M.stopObjs[stopIdx]=st;dressFloor(st);TW.cur={k:kk,arr:a2,ex:pl.ex};
+    showMsg('STAIRWELL CLEAR','Skipping '+o.sn+' floors · no Supply for them',1.6,'#8aff6a');return}
+  if(o.kind==='climb2'){addAt(k,arr,o);const a2={type:'hole',cell:o.cell},pl=planFloor(k+2,a2,false),p2=addFloor(k+2,a2,pl.ex);TW.jumps.push({d:p2.d0,msg:['CLIMBING','UP 2 FLOORS · FLOOR '+(k+3)],col:'#8aff6a'});
+    const st=towerStop(k+2,p2);M.stopObjs[stopIdx]=st;dressFloor(st);TW.cur={k:k+2,arr:a2,ex:pl.ex};showMsg('STACKED HOLES','Climbing 2 floors · no Supply for the one you skip',1.6,'#8aff6a');return}
+  const p=addAt(k,arr,o);const st=towerStop(k,p);M.stopObjs[stopIdx]=st;dressFloor(st);TW.cur={k,arr,ex:o};showMsg(ROUTES[id][0],ROUTES[id][1]+' · '+ROUTES[id][2],1.4,S.hud2)}
 const EVN={blackout:'BLACKOUT',lockdown:'LOCKDOWN',nest:'SNIPER NEST'};
 const PERKS={medkit:{n:'FIELD MEDKIT',d:'+1 life',max:9,a:()=>{lives=Math.min(5,lives+1)}},
  mag:{n:'EXTENDED MAG',d:'Pistol holds 2 more rounds',max:3,a:()=>{pmag+=2;for(const g of [...vrGuns,deskGun])if(g.w==='pistol')g.ammo=pmag}},
@@ -479,77 +678,6 @@ const PERKS={medkit:{n:'FIELD MEDKIT',d:'+1 life',max:9,a:()=>{lives=Math.min(5,
  clock:{n:'COMMS RELAY',d:'+6 seconds on every floor',max:3},armor:{n:'TRAUMA VEST',d:'Shrug off the first hit each floor',max:2},
  quick:{n:'SPEED LOADER',d:'Reload twice as fast',max:1},hollow:{n:'HOLLOW POINTS',d:'Double damage to armour',max:1},
  scav:{n:'SCAVENGER',d:'More weapon crates, +50% ammo',max:2},calm:{n:'STEADY NERVES',d:'Enemies take longer to fire',max:2}};
-const swapPop=p=>p==='left'?'right':p==='right'?'left':p==='door'?'doorL':p==='doorL'?'door':p;
-const mirP=(p,mir)=>mir?[-p[0],p[1],swapPop(p[2]),p[3]]:p;
-const droneSlot=()=>M.tower?[frnd(-14,-6),frnd(6,12),'shaft',frnd(.5,3)]:[frnd(-4,4),frnd(10,13),'fly',frnd(3,5)];
-function towerStop(k,route,ambush){const disp=k+1,isBoss=disp%5===0;if(isBoss&&/Flats/.test(route))route=route.replace('Flats','Hall');
-  const flats=/Flats/.test(route),p=TW.paths.find(q=>q.k===k&&!q.lift),idx=k===0?3:2;
-  const st={k,d:p.d0+p.cum[idx]+(flats?3:2),route:ambush?'lift':route,path:route,ev:null,cv:[],sp:[],w:null,tbm:1,rescue:flats?2:1};
-  const F=towerFrame(st.d),mir=(-F.P.x*F.R.x-F.P.z*F.R.z)>0;st.mir=mir;st.look=flats?0:mir?-.45:.45;
-  const cover=[];let coverSlots=[],doorR,doorF,inner=[],across,perp;
-  if(flats){for(const [x,z] of [[-2,2.4],[2,2.6]]){const t=fpick(['sofa','crate','cart']);cover.push([t,x,z]);coverSlots.push([x,z+.8,'up'])}
-    for(const [x,z] of [[-1.9,7.3],[1.9,7.6]]){const t=fpick(['sofa','fridge','cart','crate']);cover.push([t,x,z]);coverSlots.push(t==='fridge'?[x<0?x+.85:x-.85,z,x<0?'right':'left']:[x,z+.8,'up'])}
-    inner=[[-2.1,4.9,'right'],[2.1,4.9,'left']];doorR=[[-2.6,7.5,'right']];doorF=[[0,10,'back']];across=()=>fpick(inner);perp=()=>fpick(doorF.concat(doorR))}
-  else{for(const [x,z] of [[-.75,4.6],[.75,6.4]]){const t=fpick(['crate','cart']);cover.push([t,x,z]);coverSlots.push([x,z+.8,'up'])}
-    doorR=[[.8,2.5,'door'],[.8,8.5,'door']];doorF=[[-1.25,13.8,'back'],[5.25,13.8,'back']];
-    across=()=>[-18.2,fpick([3,6,9,12]),'up',fpick(k>0?[0,0,4,-4]:[0,0,4])];perp=()=>[fpick([-4,-8,-12]),12.2,'up',fpick([0,0,4])]}
-  const fin=()=>{st.sp.forEach(s=>s.pos=mirP(s.pos,mir));st.cv=cover.map(([t,x,z])=>[t,mir?-x:x,z]);st.tbm*=TW.tbMul||1;return st};
-  if(isBoss){const last=disp===TN,b=last?'walker':TW.lts[(disp/5|0)-1];
-    const names={walker:'BRICKLAYER',flyer:'STATIC SAINT',bomber:'MOTHER CINDER',perch:'LONGSHOT VEY'};
-    st.boss={b,name:last?'THE KILN KING':names[b],hp:(last?44:{walker:22,flyer:26,bomber:24,perch:14}[b])+Math.round(k*.3),pos:mirP({walker:[-8,12.2,'up',0],flyer:[-10,7,'shaft',1.5],bomber:[-18.2,7,'up',0],perch:[-18.2,7.25,'up',4]}[b],mir),
-      minions:last?'Gn':{walker:'gG',flyer:'dd',bomber:'gn',perch:'gG'}[b],slots:[across(),across(),perp(),perp(),...coverSlots].map(q=>mirP(q,mir)),final:last};
-    st.perch=[[-18.2,7,4],[-18.2,10,8],[-18.2,12,0]].map(q=>[mir?-q[0]:q[0],q[1],q[2]]);
-    st.time=60+6*(TW.perk.clock||0)+(TW.timeAdd||0);st.w=last?'lmg':fpick(['shotgun','revolver','ar']);return fin()}
-  const n=Math.min(9,3+Math.floor(k/2.5)),pool=['g','g','g'];if(k>=1)pool.push('r');if(k>=2)pool.push('G');if(k>=3)pool.push('d');if(k>=4)pool.push('n');if(k>=6)pool.push('h');if(k>=8)pool.push('s','G');
-  if(flats)pool.push('r','g');else pool.push(...(k>=3?['d','n']:['g']));
-  let ros=[];for(let i=0;i<n;i++)ros.push(fpick(pool));if(flats)ros=ros.map(c=>c==='s'?'G':c==='d'?'r':c);
-  if(ambush)ros=['G','G','r','G',...ros.slice(0,Math.max(1,n-3))];
-  if(k>=2&&!ambush&&Math.random()<.35)st.ev=fpick(flats?['blackout','lockdown']:['blackout','lockdown','nest']);
-  if(st.ev==='nest')ros.push('s','s');if(st.ev==='lockdown')st.tbm*=2;
-  const civ=flats?2:ambush?0:1;for(let i=0;i<civ;i++)ros.splice(1+Math.floor(Math.random()*ros.length),0,'c');
-  const used={};let t=.5;
-  for(const ch of ros){let pos;
-    if(ch==='d')pos=droneSlot();
-    else if(ch==='s')pos=[-18.2,fpick([7,10,12]),'up',k+2<=TN?fpick([4,8]):k+1<=TN?4:0];
-    else if(ch==='r')pos=flats?fpick(inner.concat(doorF,[[0,8.6,'up']])):fpick(doorR.concat(coverSlots));
-    else if(ch==='c')pos=fpick(flats?coverSlots.concat(doorR,inner):doorR.concat(doorF,coverSlots));
-    else{const roll=Math.random();
-      if(flats)pos=roll<.45?fpick(inner.concat(coverSlots.slice(2))):roll<.75?fpick(doorR.concat(doorF)):fpick(coverSlots);
-      else if(ambush)pos=fpick(doorR.concat(coverSlots,[perp()]));
-      else pos=roll<.55?(Math.random()<.6?across():perp()):fpick(coverSlots.concat(doorR))}
-    if(pos[2]!=='shaft'){const key=pos.join();if(used[key]!==undefined&&t-used[key]<3)t=used[key]+3;used[key]=t}
-    st.sp.push({ch,pos,t});t+=frnd(.6,1.1)}
-  if(!flats||Math.random()<.3+.25*(TW.perk.scav||0)+(TW.crate||0))st.w=fpick(['revolver','smg','shotgun','ar','lmg']);
-  st.time=Math.round((12+ros.length*3.2)*(st.ev==='lockdown'?.65:1))+6*(TW.perk.clock||0)+(TW.timeAdd||0);return fin()}
-const lastD=()=>{const p=TW.paths[TW.paths.length-1];return p?p.d1:-12};
-function addFloor(k,route,exit){const p=floorPath(k,route,exit,lastD());p.route=route;p.lift=exit==='lift';TW.paths.push(p);return p}
-function startTower(){TW={k:0,cleared:0,perk:{},lts:['walker','flyer','bomber','perch'].sort(()=>Math.random()-.5),armor:0,skipPerk:false,paths:[],jumps:[],blocked:{},fought:0};towerBegin(0)}
-function towerBegin(k0,route){for(const k of [...dress.keys()])dropDress(k);TW.paths=[];TW.jumps=[];M.stopObjs=[];M.endD=null;TW.cleared=k0;TW.k=k0;
-  let r=route||fpick(['eastHall','westHall']);if((k0+1)%5===0)r=r.replace('Flats','Hall');const p=floorPath(k0,r,'stairs',-12);p.route=r;TW.paths.push(p);const st=towerStop(k0,r);M.stopObjs.push(st);dressFloor(st,[]);dist=-12;towerLights(null)}
-function towerAfterClear(st){TW.cleared=st.k+1;TW.fought++;if(st.boss)TW.bossKills=(TW.bossKills||0)+1;towerLights(null);
-  if(st.boss&&st.boss.final){const rp=roofPath(lastD());TW.paths.push(rp);M.endD=rp.d1;setTimeout(()=>showMsg('ROOF ACCESS','Get the witness to the medivac!',2.4,S.hud2),1500);return}
-  const perk=!TW.skipPerk&&((st.k+1)%2===0||!!st.boss);TW.skipPerk=false;
-  if(perk){mode='perk';setTimeout(()=>{if(state==='play'&&mode==='perk')openPerks()},1100)}else nextFloor()}
-function nextFloor(){const k=TW.cleared;mode='move';speed=0;
-  const all=['eastHall','westHall','eastFlats','westFlats'].sort(()=>Math.random()-.5),nb=Math.random()<.25?2:Math.random()<.65?1:0,blocked=all.slice(0,nb),open=all.slice(nb);TW.blocked[k]=blocked;
-  const bossNext=(k+1)%5===0;
-  if(bossNext){const r=open.find(x=>/Hall/.test(x))||'eastHall';addFloor(k,r,'stairs');const st=towerStop(k,r);M.stopObjs.push(st);dressFloor(st,blocked.filter(x=>x!==r));
-    setTimeout(()=>showMsg(st.boss.final?'TOP FLOOR':'LIEUTENANT','FLOOR '+(k+1)+' · '+st.boss.name,2.2,'#ff3b3b'),1300);return}
-  const liftOk=k+1<TN&&(k+2)%5!==0,sn=fpick([2,3]);let sprintOk=k+sn<TN;for(let i=0;i<sn;i++)if((k+i+1)%5===0)sprintOk=false;
-  let opts=open.slice(0,3);const extra=Math.random()<.3&&sprintOk?'sprint':liftOk&&Math.random()<.4?'lift':null;if(extra){opts=open.slice(0,2);opts.push(extra)}
-  const def=opts[0];const p=addFloor(k,def,'stairs');const st=towerStop(k,def);M.stopObjs.push(st);dressFloor(st,blocked);for(const kk of [...dress.keys()])if(kk<k-1)dropDress(kk);
-  setTimeout(()=>{if(state==='play'&&mode==='move')openChoice('route',opts,{k,t:7,deadline:p.d0+2.5,sn,open,blocked})},1300)}
-function pickChoice(i){if(!choice)return;const c=choice;const id=c.opts[i];closeChoice();
-  if(c.kind==='perk'){TW.perk[id]=(TW.perk[id]||0)+1;PERKS[id].a&&PERKS[id].a();showMsg(PERKS[id].n,PERKS[id].d,1.6,S.hud2);sfx.pickup();hudDirty=true;nextFloor();return}
-  const k=c.k,cur=M.stopObjs[stopIdx];if(!cur||cur.k!==k)return;sfx.pickup();
-  if(id===cur.path&&!/lift|sprint/.test(id)){showMsg(ROUTES[id][0],ROUTES[id][1]+' · '+ROUTES[id][2],1.4,S.hud2);return}
-  TW.paths=TW.paths.filter(q=>q.k<k);
-  if(id==='lift'){addFloor(k,cur.path,'lift');const r=c.open.find(x=>/Hall/.test(x))||'eastHall',p2=addFloor(k+1,r,'stairs');TW.jumps.push({d:p2.d0,msg:['LIFT ARRIVING','FLOOR '+(k+2)+' · ELITE AMBUSH']});
-    const st=towerStop(k+1,r,true);M.stopObjs[stopIdx]=st;dressFloor(st,[]);TW.skipPerk=true;score+=1000;showMsg('LIFT','Shortcut +1000 · brace for an ambush',1.6,'#ffc21a');return}
-  if(id==='sprint'){const n=c.sn,r=c.open[0];addFloor(k,r,'stairs');const r2=fpick((k+n+1)%5===0?['eastHall','westHall']:['eastHall','westHall','eastFlats','westFlats']),p2=addFloor(k+n,r2,'stairs');
-    TW.jumps.push({d:p2.d0,msg:['STAIRWELL SPRINT','UP TO FLOOR '+(k+n+1)],col:'#8aff6a'});const st=towerStop(k+n,r2);M.stopObjs[stopIdx]=st;dressFloor(st,[]);
-    showMsg('STAIRWELL CLEAR','Skipping '+n+' floors · no Supply for them',1.6,'#8aff6a');return}
-  addFloor(k,id,'stairs');const st=towerStop(k,id);M.stopObjs[stopIdx]=st;dressFloor(st,c.blocked);showMsg(ROUTES[id][0],ROUTES[id][1]+' · '+ROUTES[id][2],1.4,S.hud2)}
 function openPerks(){const ids=Object.keys(PERKS).filter(id=>(TW.perk[id]||0)<PERKS[id].max&&!(TW.locked||[]).includes(id)).sort(()=>Math.random()-.5).slice(0,3);openChoice('perk',ids,{})}
 // choice panels: shoot one to pick
 const chG=new THREE.Group();chG.position.set(0,1.45,-2.7);chG.visible=false;rig.add(chG);
@@ -559,10 +687,10 @@ function openChoice(kind,opts,extra){choice=Object.assign({kind,opts,shown:-1},e
 function closeChoice(){choice=null;chG.visible=false}
 function drawChoiceTitle(){const x=chTitle.userData.ctx;x.clearRect(0,0,1024,118);x.fillStyle='rgba(18,22,26,.85)';rr(x,4,4,1016,110,10);x.fill();x.textAlign='center';x.textBaseline='middle';x.font='900 52px Orbitron,sans-serif';x.fillStyle='#fff';
   const t=choice.kind==='perk'?'SHOOT A PERK':'CHOOSE YOUR WAY · FLOOR '+(choice.k+1)+(choice.t>0?' · '+Math.ceil(choice.t):'');x.fillText(t,512,62,990);chTitle.userData.tex.needsUpdate=true}
-function drawChoiceBtn(b,kind,id,i,n){const x=b.userData.ctx,W=512,H=300;x.clearRect(0,0,W,H);const up=id==='lift'||id==='sprint',col=kind==='perk'?S.hud2:id==='lift'?'#ffc21a':id==='sprint'?'#8aff6a':/Flats/.test(id)?'#ff6ad5':S.hud;
+function drawChoiceBtn(b,kind,id,i,n){const x=b.userData.ctx,W=512,H=300;x.clearRect(0,0,W,H);const col=kind==='perk'?S.hud2:/lift/.test(id)?'#ffc21a':/sprint|climb2/.test(id)?'#8aff6a':/hole/.test(id)?'#ff6ad5':S.hud;
   x.fillStyle='rgba(18,22,26,.92)';rr(x,4,4,W-8,H-8,14);x.fill();x.strokeStyle=col;x.lineWidth=7;x.stroke();x.textAlign='center';x.textBaseline='middle';
-  if(kind==='route'){x.fillStyle=col;x.save();x.translate(W/2,62);const dir=up?0:/^east/.test(id)?(TW.cleared%2===0?1:-1)*Math.PI/2:(TW.cleared%2===0?-1:1)*Math.PI/2;x.rotate(dir);x.beginPath();
-    x.moveTo(0,-36);x.lineTo(32,4);x.lineTo(12,4);x.lineTo(12,34);x.lineTo(-12,34);x.lineTo(-12,4);x.lineTo(-32,4);x.closePath();x.fill();if(up){x.translate(0,-22);x.beginPath();x.moveTo(0,-30);x.lineTo(26,0);x.lineTo(-26,0);x.closePath();x.fill()}x.restore();
+  if(kind==='route'){x.fillStyle=col;x.save();x.translate(W/2,62);const dbl=/sprint|climb2|lift/.test(id);x.beginPath();
+    x.moveTo(0,-36);x.lineTo(32,4);x.lineTo(12,4);x.lineTo(12,34);x.lineTo(-12,34);x.lineTo(-12,4);x.lineTo(-32,4);x.closePath();x.fill();if(dbl){x.translate(0,-22);x.beginPath();x.moveTo(0,-30);x.lineTo(26,0);x.lineTo(-26,0);x.closePath();x.fill()}x.restore();
     const [nm,a,bb]=ROUTES[id];x.font='900 48px Orbitron,sans-serif';x.fillStyle='#fff';x.fillText(nm,W/2,138,W-30);x.font='700 38px Rajdhani,sans-serif';x.fillStyle='#c8c2b8';x.fillText(a,W/2,196,W-30);x.fillStyle=col;x.fillText(bb,W/2,244,W-30)}
   else{const p=PERKS[id],lv=TW.perk[id]||0;x.font='900 46px Orbitron,sans-serif';x.fillStyle='#fff';x.fillText(p.n,W/2,90,W-30);x.font='700 38px Rajdhani,sans-serif';x.fillStyle='#c8c2b8';x.fillText(p.d,W/2,170,W-30);
     x.fillStyle=col;x.font='700 32px Rajdhani,sans-serif';x.fillText(lv?'Level '+(lv+1):'New',W/2,236)}
