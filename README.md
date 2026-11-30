@@ -20,7 +20,7 @@ Fight up 20 floors of Halcyon Stack, a locked-down residential tower built aroun
 - **Pick your way up** by shooting a sign: the other stairwell, a working lift, or a hole in the ceiling (climb a ladder up through it). The rail winds through flats and corridors on the cheapest path, and long routes break into up to 3 fights per floor, with a new choice after each.
 - **Shortcuts:** a lift skips the rest of the floor (+1000, but an elite ambush and no perk), a clear stairwell can be sprinted 2 or 3 floors, and stacked ceiling holes climb 2 floors. Skipped floors earn no Supply, score or perks, and shortcuts never skip a lieutenant.
 - **Floor events:** blackout (lit only by red emergency lights), lockdown (shorter timer, bigger bonus) or a sniper nest across the shaft.
-- **Perks** every other floor and after each boss: medkit, extended mag, riot plating, comms relay (+time), trauma vest, speed loader, hollow points, scavenger and steady nerves. They stack for the whole run.
+- **Perks** every other floor and after each boss: medkit, extended mag, riot plating, comms relay (+time), trauma vest, speed loader, hollow points, scavenger, steady nerves, and pistol upgrades: **Rapid Fire** (full auto, then faster), **Smart Link** (shots curve onto nearby targets), **Suppressor** (quiet, one fewer enemy each fight). **Guardian Angel** lets each civilian survive your first stray hit. They stack for the whole run.
 - **Bosses:** a Kilnborn lieutenant on floors 5, 10 and 15, in a random order each run, and the Kiln King on floor 20.
 
 ### Squad Base (progress between runs)
@@ -34,7 +34,7 @@ Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, 
 
 ## Arcade rules
 - Each area has a countdown. Run out and you lose a life. Leftover seconds become bonus points.
-- **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Each one has its own ammo icons on the HUD, and you go back to the pistol when it runs dry.
+- **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Each one comes with a spare magazine (reload with grip, R or right-click; it reloads itself when empty) and has its own ammo icons on the HUD. You go back to the pistol when both mags are spent.
 - The riot shield is strapped along your forearm: raise your arm across your face to block bullets and grenades. It cracks if it takes too much and recovers much faster while you're in cover.
 - **Cover matters:** duck behind the barricade at each stop to dodge every shot and reload. Stay up for more than 3 seconds and you're EXPOSED: enemies start finding their aim.
 - **Body armour** soaks 3 hits before it breaks and drops off. Shoot a green armour crate to strap on a fresh set.
