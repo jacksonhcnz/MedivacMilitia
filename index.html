@@ -352,6 +352,9 @@ function makeCar(){const g=new THREE.Group(),cm=mat(fpick(S.car)),dk=mat(0x15161
   B(g,.08,.16,1.5,glow('#ff2a2a'),2.26,.8,0);B(g,.08,.12,1.4,glow('#fff4d8'),-2.26,.78,0);return g}
 function makeCover(type,h,desert){const g=new THREE.Group(),m=mat(S.prop),tr=mat(S.trim);
   if(type==='crate'){B(g,1.4,1.15,1,mat(desert?0x9a7a4a:0x3a6a7a),0,.575,0,solids);B(g,1.42,.08,1.02,tr,0,.95,0);B(g,1.42,.08,1.02,mat(0x2a2c2e),0,.2,0)}
+  else if(type==='truck'){const bx=mat(fpick([0xe8e4da,0xd8a020,0x2a5ab8])),dk=mat(0x1a1c1e);B(g,2.5,2.4,5.2,bx,0,1.8,-.4,solids);B(g,2.4,1.9,1.8,mat(0x3a3e44),0,1.35,2.8,solids);B(g,2.42,.6,1.2,mat(0x1e2a30),0,1.95,3.1);for(const z of [-2.2,-1,2.8])for(const sx of [-1,1])B(g,.4,1,1,dk,sx*1.15,.5,z);B(g,2.3,.15,.15,glow('#ff2a2a'),0,.9,-3.02)}
+  else if(type==='van'){const vm=mat(fpick([0xe8e4da,0x2a5ab8,0x3a3e44]));B(g,2,2.2,4.8,vm,0,1.35,.6,solids);B(g,1.96,.5,1.2,mat(0x1e2a30),0,2,2.6);B(g,2.02,.12,4.82,mat(0xff6a2b),0,1.2,.6);for(const z of [-.9,2.1])for(const sx of [-1,1])B(g,.3,.7,.7,mat(0x1a1c1e),sx*.95,.35,z);B(g,1.8,.14,.1,glow('#ff2a2a'),0,1.0,-1.82)}
+  else if(type==='works'){for(let i=-1;i<=1;i++)B(g,.95,1.0,.5,mat(i?0xff6a1a:0xf4f0e8),i*.5*0+i*.48,.5,0,solids);for(let i=0;i<4;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.18,.65,10),mat(0xff6a1a));c.position.set(frnd(-1.4,1.4),.32,frnd(-1.2,-.6));g.add(c)}B(g,.08,1.5,.08,mat(0x3a3a3a),1.4,.75,.4);B(g,.8,.6,.05,mat(0xffc21a),1.4,1.6,.42)}
   else if(type==='vend'){mwTextures();B(g,1,1.95,.8,mat(0x2a2c30),0,.975,0,solids);const f=new THREE.Mesh(new THREE.PlaneGeometry(.92,1.84),tglow(fpick(VEND)));f.position.set(0,.98,-.41);f.rotation.y=Math.PI;g.add(f)}
   else if(type==='car'){const c=makeCar();c.scale.setScalar(1.25);c.traverse(o=>{if(o.isMesh)solids.push(o)});g.add(c)}
   else if(type==='pillar'){B(g,.9,3.6,.9,m,0,1.8,0,solids);for(let i=0;i<4;i++)B(g,.92,.2,.92,i%2?mat(0x1a1a1a):tr,0,.2+i*.2,0)}
@@ -376,10 +379,12 @@ function laneOff(M,s){for(const s0 of M.stopS){const t=s-s0;if(t<0||t>5.2)contin
 const MT=new THREE.Vector3(0,0,-1),MR=new THREE.Vector3(1,0,0);
 function missionFrame(M,d){const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
 // lane transform for the shared encounter layouts: push everything right of the rail with clearance
-const HW={vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
-function laneLayout(cv,slots){const moved=[];const cars=cv.filter(c=>c[0]==='car');const out=cv.map(([t,x,z,h])=>{if(t==='pillar')t='vend';let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
+const HW={truck:1.35,works:.9,van:1.1,vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
+function laneLayout(cv,slots){const moved=[];const cars=cv.filter(c=>c[0]==='car');const out=cv.map(([t,x,z,h])=>{if(t==='pillar')t='van';if(t==='stack')t='truck';if(t==='crate')t='works';let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
   const mv=(x,z)=>{let best=null,bd=2.6;for(const [cx,cz,dx] of moved){const d=Math.hypot(cx-x,cz-z);if(d<bd){bd=d;best=dx}}return best===null?6.5+x*.85-x:best};
-  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c)q[1]=p[1]+.3;return q})}}
+  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c)q[1]=p[1]+.3;
+    const pl=cv.find(c=>c[0]==='pillar'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(pl&&p[2]!=='up'){const k=cv.indexOf(pl);q[0]=out[k][1]+Math.sign(p[0]-pl[1]||1)*1.45}
+    const st_=cv.find(c=>c[0]==='stack'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(st_)q[3]=3.05;return q})}}
 function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];
   const P2=PERCH.map(p=>[Math.max(3,6.5+p[0]*.85),p[1],p[2]]);M.perch=P2;
   M.stopObjs.forEach((st,j)=>{st.d=M.stopS[j]-.01;
@@ -407,6 +412,13 @@ function mwTextures(){if(VEND)return;
   MEDTEX=shieldTex}
 const texMat=new Map();const tmat=t=>texMat.get(t)||(texMat.set(t,new THREE.MeshLambertMaterial({map:t})),texMat.get(t));
 const tglow=t=>texMat.get('g'+t.uuid)||(texMat.set('g'+t.uuid,new THREE.MeshBasicMaterial({map:t,toneMapped:false})),texMat.get('g'+t.uuid));
+// road-only props: box trucks, buses, roadworks
+function sbTruck(M,x,s,y,ry){const b=L0(M,x,s,y,ry),bx=mat(pick([0xe8e4da,0xd8a020,0x2a5ab8,0xc8402a])),dk=mat(0x1a1c1e);sbox(b,2.5,2.4,5.2,bx,0,1.95,-.6);sbox(b,2.4,1.9,1.8,mat(0x3a3e44),0,1.35,2.6);sbox(b,2.42,.6,1.2,mat(0x1e2a30),0,1.95,2.9);
+  for(const z of [-2.4,-1.2,2.6])for(const sx of [-1,1])SB.add(GC.wheel2||(GC.wheel2=new THREE.CylinderGeometry(.55,.55,.4,12)),dk,mtx(b,sx*1.15,.5,z,0,0,Math.PI/2));sbox(b,2.3,.15,.15,glow('#ff2a2a'),0,.9,-3.22)}
+function sbBus(M,x,s,y,ry){const b=L0(M,x,s,y,ry),bm=mat(pick([0xd8402a,0x2b8a92,0xe8b020])),dk=mat(0x1a1c1e);sbox(b,2.6,2.7,11,bm,0,1.75,0);sbox(b,2.62,.9,10,mat(0x1e2a30),0,2.25,.3);sbox(b,2.64,.2,11.02,mat(0xe8e4da),0,1.4,0);
+  for(const z of [-3.8,3.8])for(const sx of [-1,1])SB.add(GC.wheel2||(GC.wheel2=new THREE.CylinderGeometry(.55,.55,.4,12)),dk,mtx(b,sx*1.2,.5,z,0,0,Math.PI/2))}
+function sbWorks(M,x,s,y){const b=L0(M,x,s,y,rnd(-.3,.3));for(let i=-1;i<=1;i++)sbox(b,1.2,.9,.5,mat(i?0xff6a1a:0xf4f0e8),i*1.25,.45,0);
+  for(let i=0;i<5;i++)SB.add(GC.cone||(GC.cone=new THREE.ConeGeometry(.2,.7,10)),mat(0xff6a1a),mtx(b,rnd(-2,2),.35,rnd(-1.6,-.6)));sbox(b,.1,1.4,.1,mat(0x3a3a3a),2,.7,.6);sbox(b,.9,.7,.05,mat(0xffc21a),2,1.5,.62)}
 function sbVend(M,x,s,y,ry){const b=L0(M,x,s,y,ry),t=fpick(VEND);sbox(b,1,1.95,.8,mat(0x2a2c30),0,.975,0);SB.add(new THREE.PlaneGeometry(.92,1.84),tglow(t),mtx(b,0,.98,.41))}
 function sbStall(M,x,s,y,ry,food){const b=L0(M,x,s,y,ry),wood=mat(fpick([0x6a4a2a,0x8a5a32,0x5a5a5a])),aw=tmat(fpick(STRIPE));
   sbox(b,2.6,1,1,wood,0,.5,0);sbox(b,2.7,.08,1.1,mat(0xd8d2c4),0,1.02,0);for(const px of [-1.25,1.25])for(const pz of [-.45,.45])sbox(b,.08,2.5,.08,mat(0x3a3a3a),px,1.25,pz);
@@ -481,7 +493,7 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     for(let s=-16;s<160;s+=3.2){if(!nearStop(s))sbStall(M,-4.2,s,0,Math.PI/2,rand()<.6);else sbVend(M,-4,s,0,Math.PI/2)}
     for(let s=-14;s<160;s+=3.2)(rand()<.75?sbStall:sbVend)(M,16.2,s,0,-Math.PI/2,rand()<.6);
     sbBlock(M,-16,-6.5,-30,170,10,40);sbBlock(M,19.5,30,-30,170,10,45);
-    for(let s=-5;s<155;s+=rnd(5,8)){if(zone(s))continue;if(rand()<.6)sbCar(M,rnd(4,11),s,0,rnd(-.3,.3)+(rand()<.5?1:-1)*Math.PI/2,pick(cars),rand()<.35);else sbStall(M,rnd(5,11),s,0,rand()*6,true)}
+    for(let s=-5;s<155;s+=rnd(5,8)){if(zone(s))continue;if(rand()<.6)sbCar(M,rnd(4,11),s,0,rnd(-.3,.3)+(rand()<.5?1:-1)*Math.PI/2,pick(cars),rand()<.35);else if(rand()<.5)sbTruck(M,rnd(5,10),s,0,(rand()<.5?0:Math.PI)+rnd(-.2,.2));else sbWorks(M,rnd(4.5,11),s,0)}
     const lan=[];for(let s=-10;s<160;s+=8){const a=new THREE.Vector3(M.ox-6,6.5,-s),b=new THREE.Vector3(M.ox+19.5,6.5,-s);for(let i=1;i<10;i++){const p=a.clone().lerp(b,i/10);p.y-=Math.sin(i/10*Math.PI)*1.2;lan.push(p)}}
     const li=new THREE.InstancedMesh(new THREE.SphereGeometry(.28,10,8),new THREE.MeshLambertMaterial({color:0xd82a2a,emissive:0x701010}),lan.length);lan.forEach((p,i)=>li.setMatrixAt(i,mtx(null,p.x,p.y,p.z,0,0,0,1,1.3,1)));G.add(li);
     squadScene(M,2,3);squadScene(M,38,9)}
@@ -499,7 +511,7 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     sbMedic(M,4.4,0,22,Math.PI/2,'stand');sbCasualty(M,4,4,22,0);sbMedic(M,4.9,4,22,-Math.PI/2,'kneel');sbMedic(M,6,6,22,-Math.PI/2,'stand')}
   else{ground(-.03,0x8a8478);walk(-8,40,0,0xb8b0a0);
     for(let s=-16;s<170;s+=6){sbox(L0(M,-4.2,s),.9,6,.9,mat(0xd8d2c4),0,3,0)}sbox(null,3,.5,190,mat(0xc8c2b4),M.ox-4.8,6.2,-77);
-    for(let s=-10;s<160;s+=rnd(5,9)){if(zone(s))continue;const k=rand(),x=rnd(4.5,26);if(k<.4)sbCar(M,x,s,0,Math.PI/2+rnd(-.5,.5),pick([0x1c1e22,0xe8e4da,0x2a5ab8]),rand()<.4);else if(k<.6){SB.add(new THREE.CylinderGeometry(1.4,1.6,1,12),mat(0x8a867c),L0(M,x,s,.5));SB.add(new THREE.IcosahedronGeometry(1.2,0),mat(0x4a7a3a),L0(M,x,s,1.5))}else if(k<.8)sbStall(M,x,s,0,rand()*6,true);else sbVend(M,x,s,0,-Math.PI/2)}
+    for(let s=-10;s<160;s+=rnd(5,9)){if(zone(s))continue;const k=rand(),x=rnd(4.5,26);if(k<.4)sbCar(M,x,s,0,Math.PI/2+rnd(-.5,.5),pick([0x1c1e22,0xe8e4da,0x2a5ab8]),rand()<.4);else if(k<.6)sbTruck(M,x+1,s,0,rnd(-.3,.3));else if(k<.8)sbBus(M,x+2,s,0,rnd(-.2,.2));else sbWorks(M,x,s,0)}
     for(let s=0;s<160;s+=20)sbVend(M,-3.2,s+3,0,Math.PI/2);
     sbBlock(M,-30,-9,-30,170,20,70);sbBlock(M,44,70,-30,170,30,100);
     {const b=L0(M,14,215);SB.add(boxG(50,40,50,6,6),MW.shop,mtx(b,0,20,0));SB.add(boxG(34,220,34,6,6),MW.facs[0],mtx(b,0,150,0));SB.add(boxG(52,10,52,6,6),MW.acc[0],mtx(b,0,105,0));SB.add(planeA(28,7,TOWER),atlasMat,mtx(b,0,48,25.2))}
