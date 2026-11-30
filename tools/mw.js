@@ -11,10 +11,10 @@ function laneOff(M,s){for(const s0 of M.stopS){const t=s-s0;if(t<0||t>5.2)contin
 const MT=new THREE.Vector3(0,0,-1),MR=new THREE.Vector3(1,0,0);
 function missionFrame(M,d){const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
 // lane transform for the shared encounter layouts: push everything right of the rail with clearance
-const HW={crate:.7,car:2.3,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
-function laneLayout(cv,slots){const moved=[];const out=cv.map(([t,x,z,h])=>{let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
+const HW={vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
+function laneLayout(cv,slots){const moved=[];const cars=cv.filter(c=>c[0]==='car');const out=cv.map(([t,x,z,h])=>{if(t==='pillar')t='vend';let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
   const mv=(x,z)=>{let best=null,bd=2.6;for(const [cx,cz,dx] of moved){const d=Math.hypot(cx-x,cz-z);if(d<bd){bd=d;best=dx}}return best===null?6.5+x*.85-x:best};
-  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));return q})}}
+  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c)q[1]=p[1]+.3;return q})}}
 function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];
   const P2=PERCH.map(p=>[Math.max(3,6.5+p[0]*.85),p[1],p[2]]);M.perch=P2;
   M.stopObjs.forEach((st,j)=>{st.d=M.stopS[j]-.01;
@@ -29,7 +29,7 @@ function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=
     if(M.theme==='roof'){const dy=z=>roofY(st.d+z)-roofY(st.d);for(const s of st.sp||[])if(!((s.pos[3]||0)>=5))s.pos=[s.pos[0],s.pos[1],s.pos[2],(s.pos[3]||0)+dy(s.pos[1])];if(st.boss){st.boss.slots=st.boss.slots.map(q=>[q[0],q[1],q[2],(q[3]||0)+dy(q[1])])}}})})}
 // ---- shared prop builders (static-batched) ----
 const L0=(M,x,s,y=0,ry=0)=>mtx(null,M.ox+x,y,-s,ry);
-function sbCar(M,x,s,y,ry,col,wreck){const b=L0(M,x,s,y,ry),cm=mat(col),dk=mat(0x151618);
+function sbCar(M,x,s,y,ry,col,wreck){const b=L0(M,x,s,y,ry).multiply(new THREE.Matrix4().makeScale(1.25,1.25,1.25)),cm=mat(col),dk=mat(0x151618);
   sbox(b,4.5,.62,1.9,cm,0,.68,0);sbox(b,1.9,.48,1.7,cm,wreck?.3:0,1.22,0);sbox(b,1.94,.36,1.72,mat(wreck?0x111111:0x1e2a30),wreck?.3:0,1.22,0);
   for(const [wx,wz] of [[1.45,.92],[-1.45,.92],[1.45,-.92],[-1.45,-.92]])SB.add(GC.wheel||(GC.wheel=new THREE.CylinderGeometry(.36,.36,.28,12)),dk,mtx(b,wx,.36,wz,0,Math.PI/2));
   sbox(b,.08,.16,1.5,glow('#ff2a2a'),2.26,.8,0);sbox(b,.08,.12,1.4,glow('#fff4d8'),-2.26,.78,0)}
@@ -145,6 +145,6 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     if(pz.length){const gs=[];for(const z of pz.sort((a,b)=>a-b)){const g=gs[gs.length-1];if(g&&z-g[1]<3.5)g[1]=z;else gs.push([z,z])}for(const [z0,z1] of gs)walkway(M,st.d,z0,z1,st.cv.find(c=>c[0]==='perch')[3]||7)}
     for(const [type,x,z,h] of st.cv){if(type==='perch')continue;const g=makeCover(type,h||3,t==='motel');g.position.copy(wpos(F0,x,z));
     if(t==='roof')g.position.y=laneY(M,st.d+z);g.rotation.y=yawT(F0);G.add(g)}}
-  delete SB.add;G.updateMatrixWorld(true);for(const o of G.children)if(o.isGroup)W.boxes.push(new THREE.Box3().setFromObject(o));SB.flush(G);solids=saveS;return W}
+  delete SB.add;G.updateMatrixWorld(true);for(const o of G.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material!==hitboxMat)W.boxes.push(new THREE.Box3().setFromObject(m))});SB.flush(G);solids=saveS;return W}
 function missionMode(M){for(const k of MTHEME)if(MW[k])MW[k].G.visible=false;if(!M||M.tower||!M.theme){curMW=null;if(world){world.add(sun);world.add(sun.target);world.add(hemi);world.visible=!(M&&M.tower)}return}
   const W=MW[M.theme]||buildMissionWorld(M);curMW=W;W.G.visible=true;world.visible=false;scene.add(sun);scene.add(sun.target);scene.add(hemi);solids=W.solids}

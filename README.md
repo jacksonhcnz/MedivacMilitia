@@ -42,7 +42,7 @@ Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, 
 ## Arcade rules
 - Each area has a countdown. Run out and you lose a life. Leftover seconds become bonus points.
 - **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Each one comes with a spare magazine (reload with grip, R or right-click; it reloads itself when empty) and has its own ammo icons on the HUD. You go back to the pistol when both mags are spent.
-- The riot shield is strapped across your forearm, and in VR the HUD lies flat on its face: raise your arm across your face to block bullets and grenades. It cracks if it takes too much and recovers much faster while you're in cover.
+- The riot shield is strapped across your forearm, and in VR the HUD lies flat on its inner face: raise your arm across your face to block bullets and grenades. It cracks if it takes too much and recovers much faster while you're in cover.
 - **Cover matters:** duck behind the barricade at each stop to dodge every shot and reload. Stay up for more than 3 seconds and you're EXPOSED: enemies start finding their aim.
 - **Body armour** soaks 3 hits before it breaks and drops off. Shoot a green armour crate to strap on a fresh set.
 - Every route and perk choice has a 5 second timer.
