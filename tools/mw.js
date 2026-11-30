@@ -11,19 +11,19 @@ function laneOff(M,s){for(const s0 of M.stopS){const t=s-s0;if(t<0||t>5.2)contin
 const MT=new THREE.Vector3(0,0,-1),MR=new THREE.Vector3(1,0,0);
 function missionFrame(M,d){const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
 // lane transform for the shared encounter layouts: push everything right of the rail with clearance
-const HW={truck:1.35,works:.9,van:1.1,vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
-function laneLayout(cv,slots){const moved=[];const cars=cv.filter(c=>c[0]==='car');const out=cv.map(([t,x,z,h])=>{if(t==='pillar')t='van';if(t==='stack')t='truck';if(t==='crate')t='works';let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
+const HW={hut:1.1,hvac:1.35,vent:.75,truck:1.35,works:.9,van:1.1,vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
+function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]==='car');const roof=theme==='roof',RM=roof?{pillar:'hut',stack:'hvac',crate:'vent',car:'hvac'}:{pillar:'van',stack:'truck',crate:'works'};const out=cv.map(([t,x,z,h])=>{t=RM[t]||t;let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
   const mv=(x,z)=>{let best=null,bd=2.6;for(const [cx,cz,dx] of moved){const d=Math.hypot(cx-x,cz-z);if(d<bd){bd=d;best=dx}}return best===null?6.5+x*.85-x:best};
-  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c)q[1]=p[1]+.3;
+  return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=roof?null:cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c){const k=cv.indexOf(c),cx=out[k][1],sd=p[0]<c[1]?-1:1;q[0]=Math.max(1.3,cx+sd*3.15);q[1]=p[1]+.3;q[2]=sd<0?'left':'right'}
     const pl=cv.find(c=>c[0]==='pillar'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(pl&&p[2]!=='up'){const k=cv.indexOf(pl);q[0]=out[k][1]+Math.sign(p[0]-pl[1]||1)*1.45}
     const st_=cv.find(c=>c[0]==='stack'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(st_)q[3]=3.05;return q})}}
 function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];
   const P2=PERCH.map(p=>[Math.max(3,6.5+p[0]*.85),p[1],p[2]]);M.perch=P2;
   M.stopObjs.forEach((st,j)=>{st.d=M.stopS[j]-.01;
-    if(st.boss){const lb=laneLayout(st.boss.cv,st.boss.slots);st.boss.cv=lb.cv;st.boss.slots=lb.slots;st.cv=lb.cv;st.boss.d=st.d;
+    if(st.boss){const lb=laneLayout(st.boss.cv,st.boss.slots,M.theme);st.boss.cv=lb.cv;st.boss.slots=lb.slots;st.cv=lb.cv;st.boss.d=st.d;
       if(st.boss.b==='perch'){st.cv=st.cv.filter(c=>c[0]!=='perch').concat(P2.map(p=>['perch',p[0],p[1],p[2]]));st.boss.cv=st.cv}}
     if(st.boss&&!st.boss.pos&&st.boss.b!=='perch')st.boss.pos=st.boss.b==='flyer'?[7,16,'fly',6]:[7,16.5,'up'];
-    else if(!st.boss){const lay=LAYOUTS[st.lay],lb=laneLayout(lay.cv,lay.slots);const map=new Map(lay.slots.map((s,k)=>[s.join(),lb.slots[k]]));
+    else if(!st.boss){const lay=LAYOUTS[st.lay],lb=laneLayout(lay.cv,lay.slots,M.theme);const map=new Map(lay.slots.map((s,k)=>[s.join(),lb.slots[k]]));
       st.cv=lb.cv.concat(st.cv.filter(c=>c[0]==='perch').map((c,k)=>['perch',P2[k%P2.length][0],c[2],c[3]]));
       for(const s of st.sp){const p=s.pos;if(p[2]==='fly'){s.pos=[6.5+p[0]*.85,p[1],'fly',p[3]];continue}
         const m=map.get(p.join());if(m){s.pos=m;continue}const pi=PERCH.findIndex(q=>Math.abs(q[0]-p[0])<.01&&Math.abs(q[1]+.25-p[1])<.01);if(pi>=0){s.pos=[P2[pi][0],p[1],p[2],p[3]];continue}
@@ -126,7 +126,8 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     for(let s=-14;s<160;s+=3.2)(rand()<.75?sbStall:sbVend)(M,16.2,s,0,-Math.PI/2,rand()<.6);
     sbBlock(M,-16,-6.5,-30,170,10,40);sbBlock(M,19.5,30,-30,170,10,45);
     for(let s=-5;s<155;s+=rnd(5,8)){if(zone(s))continue;if(rand()<.6)sbCar(M,rnd(4,11),s,0,rnd(-.3,.3)+(rand()<.5?1:-1)*Math.PI/2,pick(cars),rand()<.35);else if(rand()<.5)sbTruck(M,rnd(5,10),s,0,(rand()<.5?0:Math.PI)+rnd(-.2,.2));else sbWorks(M,rnd(4.5,11),s,0)}
-    const lan=[];for(let s=-10;s<160;s+=8){const a=new THREE.Vector3(M.ox-6,6.5,-s),b=new THREE.Vector3(M.ox+19.5,6.5,-s);for(let i=1;i<10;i++){const p=a.clone().lerp(b,i/10);p.y-=Math.sin(i/10*Math.PI)*1.2;lan.push(p)}}
+    const lan=[],wire=[];for(let s=-10;s<160;s+=8){const a=new THREE.Vector3(M.ox-6,6.5,-s),b=new THREE.Vector3(M.ox+19.5,6.5,-s);let pv=a;for(let i=1;i<=10;i++){const p=a.clone().lerp(b,i/10);p.y-=Math.sin(i/10*Math.PI)*1.2;wire.push(pv,p);pv=p;if(i<10){lan.push(p.clone().setY(p.y-.35));wire.push(p,p.clone().setY(p.y-.2))}}sbox(null,.12,.12,.5,mat(0x2a2a2a),M.ox-6.2,6.5,-s);sbox(null,.12,.12,.5,mat(0x2a2a2a),M.ox+19.7,6.5,-s)}
+    G.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire),new THREE.LineBasicMaterial({color:0x1a1a1a})));
     const li=new THREE.InstancedMesh(new THREE.SphereGeometry(.28,10,8),new THREE.MeshLambertMaterial({color:0xd82a2a,emissive:0x701010}),lan.length);lan.forEach((p,i)=>li.setMatrixAt(i,mtx(null,p.x,p.y,p.z,0,0,0,1,1.3,1)));G.add(li);
     squadScene(M,2,3);squadScene(M,38,9)}
   else if(t==='roof'){ground(-.03,0x4a4a4a);road(-40,60,0);
