@@ -418,6 +418,19 @@ function connectFloor(L,below){const hb=below?below.holes:[],ok=(c,r)=>inG(c,r)&
 function genLayouts(){const Ls=[];for(let k=0;k<TN;k++){const L=rollFloor(k);connectFloor(L,Ls[k-1]);Ls.push(L)}return Ls}
 const holesBelow=k=>k>0&&TW.L[k-1]?TW.L[k-1].holes:[];
 const isHoleBelow=(k,c,r)=>holesBelow(k).some(h=>h[0]===c&&h[1]===r);
+// line of sight inside the tower: floor slabs, rolled walls, doorways and shaft parapets block it
+const slabOpen=(m,c,r)=>m===0?false:ctype(c,r)==='S'||(r===1&&(c===4||c===5))||(r===10&&(c===6||c===7))||(TW.L[m-1]&&TW.L[m-1].holes.some(h=>h[0]===c&&h[1]===r));
+function edgeOK(m,c1,r1,c2,r2,x,z,ly){if(c1!==c2&&r1!==r2)return(edgeOK(m,c1,r1,c2,r1,x,z,ly)&&edgeOK(m,c2,r1,c2,r2,x,z,ly))||(edgeOK(m,c1,r1,c1,r2,x,z,ly)&&edgeOK(m,c1,r2,c2,r2,x,z,ly));
+  if(!inG(c1,r1)||!inG(c2,r2))return true;const ts=ctype(c1,r1)+ctype(c2,r2);if((ts==='CS'||ts==='SC')&&ly<1.1)return false;
+  const L=TW.L[m];if(!L||m>=TN)return true;const key=ek(c1,r1,c2,r2),t=L.E[key];if(t===1)return ly>TH-.35;
+  const lat=key[0]==='v'?Math.abs(z-ccz(Math.min(r1,r2))):Math.abs(x-ccx(Math.min(c1,c2)));
+  if(t===2)return lat<.55&&ly<2.2;if(t===3)return lat<1&&ly<2.05;return true}
+function towerLOS(a,b){if(!TW||!TW.L)return true;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,n=Math.max(2,Math.ceil(Math.hypot(dx,dy,dz)/.12));let pc=null,pr=0,pm=null;
+  for(let i=1;i<n;i++){const t=i/n,x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t,m=Math.floor(y/TH),ly=y-m*TH,c=Math.floor((x-G0)/CS),r=Math.floor((z-G0)/CS);
+    if(!inG(c,r)){pc=null;continue}
+    if(ly>TH-.35&&m+1<=TN&&!slabOpen(m+1,c,r))return false;
+    if(pm===m&&pc!==null&&(c!==pc||r!==pr)&&!edgeOK(m,pc,pr,c,r,x,z,ly))return false;
+    pc=c;pr=r;pm=m}return true}
 function bfs(k,from,goal){const L=TW.L[k],pass=t=>t===0||t===2||t===3;if(!L.jit){L.jit={};for(let r=0;r<GN;r++)for(let c=0;c<GN;c++)L.jit[ck(c,r)]=Math.random()*.8}
   const ok=(c,r)=>inG(c,r)&&/[CAL]/.test(ctype(c,r))&&!L.blocked.has(ck(c,r))&&!isHoleBelow(k,c,r);
   // cheapest route, where corridors cost more than cutting through flats, so routes wind through the maze
@@ -583,9 +596,13 @@ function towerStop(k,p,ambush){const disp=k+1,isBoss=isBossK(k),cells=p.cells,L=
   const across=[];if(shaftSide(...a)){const opp=c=>c===3?8:c===8?3:c;
     const cand=[];if(dc!==0&&(a[1]===3||a[1]===8))for(let c=3;c<=8;c++)cand.push([c,opp(a[1])]);if(dr!==0&&(a[0]===3||a[0]===8))for(let r=3;r<=8;r++)cand.push([opp(a[0]),r]);
     for(const [c,r] of cand){const q=relW(F,ccx(c),ccz(r),y,'up');if(q[1]>2)for(const yo of [0,4,-4]){if(yo>0&&k+1>TN-1)continue;if(yo<0&&k<1)continue;across.push([q[0],q[1],'up',yo])}}}
+  // only keep spots the player can actually see (and be shot from): no firing through floors or walls
+  const eye=new THREE.Vector3(F.P.x,F.P.y+1.6,F.P.z),seen=q=>{const yy=F.P.y+(q[3]||0);return[1.5,1.1].some(h=>towerLOS(eye,new THREE.Vector3(F.P.x+F.R.x*q[0]+F.T.x*q[1],yy+h,F.P.z+F.R.z*q[0]+F.T.z*q[1])))};
+  {const f=across.filter(seen);across.length=0;across.push(...f)}
   st.shaft=across.length>0;
   const side=[];for(const [sc_,sr] of [[dr,-dc],[-dr,dc]]){const c=a[0]+sc_,r=a[1]+sr;if(!okc(c,r))continue;const t=L.E[ek(a[0],a[1],c,r)];if(!pass(t))continue;const f=t===0?1.1:t===3?.8:.4;
     side.push(relW(F,ccx(c)+dc*f-sc_*.3,ccz(r)+dr*f-sr*.3,y,'up'))}
+  {const fa=ahead.filter(seen),fs=side.filter(seen);if(fa.length){ahead.length=0;ahead.push(...fa)}side.length=0;side.push(...fs)}
   if(!ahead.length)ahead.push([0,6,'up',0]);
   const pickAhead=(min=0)=>fpick(ahead.slice(Math.min(min,ahead.length-1)));
   const coverFor=q=>{const L2=Math.hypot(q[0],q[1])||1;st.cv.push([fpick(['crate','cart','sofa','crate']),q[0]-q[0]/L2*.8,q[1]-q[1]/L2*.8])};
@@ -1139,7 +1156,7 @@ function hitChar(c,part,p,dmg){
   const pts=(c.T.pts+(part==='head'?200+(TW&&TW.sharp?200:0):0))*m;score+=pts;kill(c,p);sfx.hit();burst(p,0xff6a2b,12,3);popup((part==='head'?'HEADSHOT ':'')+'+'+pts,p,part==='head'?'#ffc21a':'#ffffff');hudDirty=true}
 function playerHit(force){if(invuln>0&&!force)return;if(TW&&TW.armor>0&&!force){TW.armor--;invuln=.9;sfx.clang();showMsg('VEST ABSORBED','',.8,S.hud2);hudDirty=true;return}if(TW&&TW.lucky&&lives<=1){TW.lucky=false;invuln=1.5;sfx.clang();showMsg('LUCKY!','That one should have dropped you',1.3,'#ffc21a');hudDirty=true;return}invuln=.9;lives--;combo=0;stopDamage=true;hudDirty=true;sfx.hurt();vign.material.opacity=.55;
   for(const g of vrGuns)g.src?.gamepad?.hapticActuators?.[0]?.pulse?.(1,180);if(lives<=0)finish(false)}
-function enemyAttack(c){const T=c.T;
+function enemyAttack(c){const T=c.T;if(TW&&M.tower&&!towerLOS(V1.copy(c.root.position).setY(c.root.position.y+1.4),camera.getWorldPosition(V2)))return;
   if(T.nade||c.boss==='bomber'){const from=c.hand?c.hand.getWorldPosition(new THREE.Vector3()):c.root.position.clone().setY(2);throwNade(c,from);if(c.boss==='bomber')setTimeout(()=>{if(!c.done&&state==='play')throwNade(c,from)},350);return}
   sfx.enemy();c.muzzle.getWorldPosition(efl.position);efl.visible=true;eflT=.07;const head=camera.getWorldPosition(new THREE.Vector3());
   const willHit=c.danger||Math.random()<(T.hit||.5);
