@@ -31,7 +31,7 @@ Every Tower Run earns **Supply**, and you keep it when you die. You earn it for 
 - **Memorial:** fallen medics are listed with the floor they reached.
 
 ## Story missions
-Each mission is its own place: a desert motel strip, a jammed elevated skyway, a packed market street, a rooftop run with catwalks between buildings, and the plaza at the foot of Arc Tower. The rail keeps to the safe edge of each area and never passes through anything solid. Your cover at each stop is part of the scene, and the rail steps around it when you move on. Medivac squadmates and carriers work the scenes with you. Clearing a mission plays a 6-panel comic page that leads into the next one.
+Each mission is its own place: a desert motel strip, a jammed elevated skyway, a market street closed to traffic with stalls scattered through the road, a rooftop run where snipers fire from balconies across the alley, and the plaza at the foot of Arc Tower. Between fights the squad moves cover to cover: the rail weaves left, right and forward, pausing behind cover on the way, and never passes through anything solid. Your cover at each stop is part of the scene, and the rail steps around it when you move on. Enemies stand up from a crouch or step out from behind cover, and always have a clear line of fire to you. Medivac squadmates and carriers work the scenes with you. Clearing a mission plays a 6-panel comic page that leads into the next one.
 
 ## Debug mode
 Turn it on with the DEBUG button on the menu (in VR it's under Reset Height). In a mission or Tower Run, look straight down for two targets on the floor: shoot **SKIP** to jump to the next mission or floor, and **GOD** to toggle invulnerability. On desktop, N skips and G toggles god mode while debug is on.
@@ -41,8 +41,8 @@ Grunts, red-armoured elites, rushers who charge in for melee, armoured heavies, 
 
 ## Arcade rules
 - Each area has a countdown. Run out and you lose a life. Leftover seconds become bonus points.
-- **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Each one comes with a spare magazine (reload with grip, R or right-click; it reloads itself when empty) and has its own ammo icons on the HUD. You go back to the pistol when both mags are spent.
-- The riot shield is strapped across your forearm, and in VR the HUD lies flat on its inner face: raise your arm across your face to block bullets and grenades. It cracks if it takes too much and recovers much faster while you're in cover.
+- **Armoury** (all original designs): you start with the **Kitsune KP-9** smart pistol. Shoot weapon crates for the **Thunderhead .50** heavy revolver, **Sparrowhawk MP-4** SMG, **Breaker 12** pump shotgun, **Squall AR-7** assault rifle or **Grindhouse M90** light machine gun. Crates turn up at random spots and enemies sometimes drop their gun. Each one comes with a spare magazine (reload with grip, R or right-click; it reloads itself when empty). Picked-up guns are two-handed: the shield is stowed and both hands go on the gun until you're back on the pistol. Every gun has a small display showing its rounds left and spare mags.
+- The riot shield is strapped across your forearm, and in VR the HUD sits on its inner face just under the top bar: raise your arm across your face to block bullets and grenades. Cracks spread across it as it takes hits, and it shatters if it takes too much and recovers much faster while you're in cover.
 - **Cover matters:** duck behind the barricade at each stop to dodge every shot and reload. Stay up for more than 3 seconds and you're EXPOSED: enemies start finding their aim.
 - **Body armour** soaks 3 hits before it breaks and drops off. Shoot a green armour crate to strap on a fresh set.
 - Every route and perk choice has a 5 second timer.
