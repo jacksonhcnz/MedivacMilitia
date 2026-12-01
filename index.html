@@ -753,7 +753,7 @@ function buildFloors(){if(floorsG){towerWorld.remove(floorsG);for(const o of flo
     if(roof){wallX(-BZ,-BX,BX,y,T.paraM,[],.3,1.1);wallX(BZ,-BX,BX,y,T.paraM,[],.3,1.1);wallZ(-BX,-BZ,BZ,y,T.paraM,[],.3,1.1);wallZ(BX,-BZ,BZ,y,T.paraM,[],.3,1.1);
       for(const core of ['N','S']){const [x,z]=mirXZ(core,-3,-13.5);wb(6.2,1.1,.2,T.paraM,x,y+.55,z+(core==='N'?1.5:-1.5))}continue}
     // outer walls with windows; ground floor door in the south wall
-    for(let i=0;i<GN;i++){const a=ccx(i);for(const s of [-1,1]){const ent=m===0&&s===1&&i===8;wallX(s*BZ,a-1.5,a+1.5,y,T.wallM,ent?[[a,2.6,3]]:[[a,1.4,2.3]],.2);if(!ent)wb(1.4,1.2,.05,T.glass,a,y+1.7,s*(BZ-.05),0)
+    for(let i=0;i<GN;i++){const a=ccx(i);for(const s of [-1,1]){const ent=m===0&&s===1&&i===8,sw=!ent&&(s<0?i>=3&&i<=6:i>=5&&i<=8);wallX(s*BZ,a-1.5,a+1.5,y,T.wallM,ent?[[a,2.6,3]]:sw?[]:[[a,1.4,2.3]],.2);if(!ent&&!sw)wb(1.4,1.2,.05,T.glass,a,y+1.7,s*(BZ-.05),0)
       wallZ(s*BX,a-1.5,a+1.5,y,T.wallM,[[a,1.4,2.3]],.2);wb(.05,1.2,1.4,T.glass,s*(BX-.05),y+1.7,a,0)}}
     // interior walls from the dice
     for(const key in L.E){const t=L.E[key];if(t<1||t>3)continue;const [mx,mz,v]=edgeMid(key);const pa=v?[(mx-G0)/CS-.5|0,(mz-G0)/CS|0]:[(mx-G0)/CS|0,(mz-G0)/CS-.5|0];
