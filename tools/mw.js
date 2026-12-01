@@ -12,7 +12,7 @@ const MT=new THREE.Vector3(0,0,-1),MR=new THREE.Vector3(1,0,0);
 function missionFrame(M,d){const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
 // lane transform for the shared encounter layouts: push everything right of the rail with clearance
 const HW={car2:1.1,stall:1.35,hut:1.1,hvac:1.35,vent:.75,truck:1.35,works:.9,van:1.1,vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
-function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]==='car');const roof=theme==='roof',RM=roof?{pillar:'hut',stack:'hvac',crate:'vent',car:'hvac',barrier:'vent'}:theme==='market'?{pillar:'stall',stack:'stall',barrier:'stall'}:theme==='motel'?{pillar:'van',stack:'truck',crate:'car2',barrier:'car2'}:{pillar:'van',stack:'truck',crate:'works',barrier:'works'};const out=cv.map(([t,x,z,h])=>{t=RM[t]||t;let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
+function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]==='car');const roof=theme==='roof',RM=roof?{pillar:'hut',stack:'hvac',crate:'vent',car:'hvac',barrier:'vent'}:theme==='market'?{pillar:'stall',stack:'stall',barrier:'stall'}:{pillar:'van',stack:'truck',crate:'car2',barrier:'car2'};const out=cv.map(([t,x,z,h])=>{t=RM[t]||t;let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
   const mv=(x,z)=>{let best=null,bd=2.6;for(const [cx,cz,dx] of moved){const d=Math.hypot(cx-x,cz-z);if(d<bd){bd=d;best=dx}}return best===null?6.5+x*.85-x:best};
   return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=roof?null:cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c){const k=cv.indexOf(c),cx=out[k][1],sd=p[0]<c[1]?-1:1;q[0]=Math.max(1.3,cx+sd*3.15);q[1]=p[1]+.3;q[2]=sd<0?'left':'right'}
     const pl=cv.find(c=>c[0]==='pillar'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(pl&&p[2]!=='up'){const k=cv.indexOf(pl);q[0]=out[k][1]+Math.sign(p[0]-pl[1]||1)*1.45}
@@ -86,7 +86,7 @@ function squadScene(M,s,side){const x=side;sbCarrier(M,x+5,s,laneY(M,s),0);sbMed
 function playerCover(M,s,px=0){const y=laneY(M,s),b=L0(M,px,s+1.3,y),t=M.theme,list=curMW.solids;const box=(w,h,d,m,px,py,pz)=>{const me=new THREE.Mesh(bg(w,h,d),m);me.position.set(px,py,pz);me.castShadow=me.receiveShadow=true;g.add(me);list.push(me)};
   const g=new THREE.Group();g.position.set(M.ox+px,y,-(s+1.3));curMW.G.add(g);
   if(t==='skyway'){const cm=mat(pick([0xc8402a,0x2a5ab8,0xe8e4da]));box(1.8,.72,.8,cm,0,.5,-.15);box(1.82,.18,.2,mat(0x1a1c1e),0,.26,.28);box(1.4,.2,.6,cm,0,.95,-.3);for(const x of [-.62,.62])box(.32,.12,.04,glow('#fff4d8'),x,.66,.26)}
-  else if(t==='plaza'){box(1.7,1.05,.55,mat(0xc8c2b4),0,.52,0);box(1.72,.12,.57,mat(0xd8402a),0,.9,0)}
+  else if(t==='plaza'){const cm=mat(pick([0x1c1e22,0xe8e4da,0x2a5ab8]));box(1.8,.72,.8,cm,0,.5,-.15);box(1.82,.18,.2,mat(0x1a1c1e),0,.26,.28);box(1.4,.2,.6,cm,0,.95,-.3);for(const x of [-.62,.62])box(.32,.12,.04,glow('#fff4d8'),x,.66,.26)}
   else if(t==='roof'){box(1.6,1.0,.9,mat(0x9a9a92),0,.5,0);box(1.4,.06,.7,mat(0x3a3a3a),0,1.03,0)}
   else if(t==='market'){box(1.6,1.0,.6,mat(0x6a4a2a),0,.5,0);box(1.7,.08,.7,mat(0xd8d2c4),0,1.02,0)}
   else{box(1.6,.95,.6,mat(0x9a7a4a),0,.48,0);box(1.62,.08,.62,mat(0x2a2c2e),0,.2,0)}}
@@ -125,7 +125,7 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     squadScene(M,2,3);squadScene(M,38,9)}
   else if(t==='skyway'){ground(-.03,0x6a6a6a);const dy=Y;
     sbox(null,21,1.6,240,mat(0x9a968c),M.ox+7,dy-.8,-70);road(-3,17,dy);walk(-3,-1.2,dy,0x8a8a82);
-    for(const x of [-3.15,17.15]){sbox(null,.4,1.1,240,mat(0xb8b2a8),M.ox+x,dy+.55,-70);sbox(null,.42,.1,240,mat(0xd8402a),M.ox+x,dy+1.12,-70)}
+    for(const x of [-3.15,17.15]){sbox(null,.4,1.1,240,mat(0xb8b2a8),M.ox+x,dy+.55,-70);sbox(null,.42,.1,240,mat(0x6a6e72),M.ox+x,dy+1.12,-70)}
     for(let s=-40;s<190;s+=24){sbox(L0(M,7,s),3,dy-1.6,3,mat(0x8a867c),0,(dy-1.6)/2,0);sbox(L0(M,7,s),20,1,3,mat(0x7a766c),0,dy-2,0)}
     for(let s=-10;s<170;s+=18){for(const x of [-3.2,17.2]){const b=L0(M,x,s,dy);sbox(b,.2,7,.2,mat(0x3a3a3a),0,3.5,0);sbox(b,.6,.15,.35,glow('#fff6d8'),x<0?.4:-.4,6.9,0)}}
     for(let s=-12;s<160;s+=rnd(5,8)){for(let k=0;k<3;k++){const x=[3.4,8,12.8][k]+rnd(-.6,.6);if(zone(s))continue;if(rand()<.75)sbCar(M,x,s+rnd(-1,1),dy,Math.PI/2+rnd(-.35,.35),pick(cars),rand()<.25)}}
@@ -134,7 +134,7 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
   else if(t==='market'){ground(-.03,0x7a7268);road(1,14,0);walk(-6,1,0,0xa8a090);walk(14,20,0,0xa8a090);
     for(let s=-16;s<160;s+=rnd(2.9,5.5)){if(rand()<.15)continue;if(!nearStop(s))sbStall(M,-4.2+rnd(-.4,.2),s,0,Math.PI/2+rnd(-.2,.2),rand()<.6);else sbVend(M,-4,s,0,Math.PI/2)}
     for(let s=-14;s<160;s+=rnd(2.9,5.5)){if(rand()<.15)continue;(rand()<.75?sbStall:sbVend)(M,16.2+rnd(-.2,.4),s,0,-Math.PI/2+rnd(-.2,.2),rand()<.6)}
-    for(const s of [-13,153]){for(let x=1.6;x<14;x+=1.5){const b=L0(M,x,s,0,rnd(-.08,.08));sbox(b,1.4,.9,.45,mat(x%3<1.5?0xff6a1a:0xf4f0e8),0,.45,0);sbox(b,1.42,.12,.47,mat(0x2a2a2a),0,.06,0)}
+    for(const s of [-13,153]){for(let x=1.4;x<14;x+=1.25){const b=L0(M,x,s,0);if(Math.round(x/1.25)%3===0){sbox(b,1,.7,1,mat(0x5a5650),0,.35,0);SB.add(GC.bush||(GC.bush=new THREE.IcosahedronGeometry(.5,0)),mat(0x3a6a3a),mtx(b,0,.95,0))}else{SB.add(GC.boll||(GC.boll=new THREE.CylinderGeometry(.12,.14,1,10)),mat(0x2a2c30),mtx(b,0,.5,0));sbox(b,.26,.06,.26,mat(0xd8d2c4),0,.82,0)}}
       const b=L0(M,7.5,s+(s<0?-.6:.6),0);sbox(b,.1,2.2,.1,mat(0x3a3a3a),-1.6,1.1,0);sbox(b,.1,2.2,.1,mat(0x3a3a3a),1.6,1.1,0);SB.add(new THREE.PlaneGeometry(3.4,.9),tglow(MW.closed),mtx(b,0,2.1,s<0?-.06:.06,s<0?Math.PI:0))}
     sbBlock(M,-16,-6.5,-30,170,10,40);sbBlock(M,19.5,30,-30,170,10,45);
     // night market: rows of canopy stalls down the closed road, parked cars along the far kerb; encounter spots stay open
@@ -160,7 +160,7 @@ function buildMissionWorld(M){mwTextures();const G=new THREE.Group();G.visible=f
     sbMedic(M,4.4,0,22,Math.PI/2,'stand');sbCasualty(M,4,4,22,0);sbMedic(M,4.9,4,22,-Math.PI/2,'kneel');sbMedic(M,6,6,22,-Math.PI/2,'stand')}
   else{ground(-.03,0x8a8478);walk(-8,40,0,0xb8b0a0);
     for(let s=-16;s<170;s+=6){sbox(L0(M,-4.2,s),.9,6,.9,mat(0xd8d2c4),0,3,0)}sbox(null,3,.5,190,mat(0xc8c2b4),M.ox-4.8,6.2,-77);
-    for(let s=-10;s<160;s+=rnd(5,9)){if(zone(s))continue;const k=rand(),x=rnd(4.5,26);if(k<.4)sbCar(M,x,s,0,Math.PI/2+rnd(-.5,.5),pick([0x1c1e22,0xe8e4da,0x2a5ab8]),rand()<.4);else if(k<.6)sbTruck(M,x+1,s,0,rnd(-.3,.3));else if(k<.8)sbBus(M,x+2,s,0,rnd(-.2,.2));else sbWorks(M,x,s,0)}
+    for(let s=-10;s<160;s+=rnd(5,9)){if(zone(s))continue;const k=rand(),x=rnd(4.5,26);if(k<.4)sbCar(M,x,s,0,Math.PI/2+rnd(-.5,.5),pick([0x1c1e22,0xe8e4da,0x2a5ab8]),rand()<.4);else if(k<.6)sbTruck(M,x+1,s,0,rnd(-.3,.3));else if(k<.8)sbBus(M,x+2,s,0,rnd(-.2,.2));else sbCar(M,x,s,0,rnd(-.3,.3),pick([0x1c1e22,0xe8e4da,0x2a5ab8]),false)}
     for(let s=0;s<160;s+=20)sbVend(M,-3.2,s+3,0,Math.PI/2);
     sbBlock(M,-30,-9,-30,170,20,70);sbBlock(M,44,70,-30,170,30,100);
     {const b=L0(M,14,215);SB.add(boxG(50,40,50,6,6),MW.shop,mtx(b,0,20,0));SB.add(boxG(34,220,34,6,6),MW.facs[0],mtx(b,0,150,0));SB.add(boxG(52,10,52,6,6),MW.acc[0],mtx(b,0,105,0));SB.add(planeA(28,7,TOWER),atlasMat,mtx(b,0,48,25.2))}
