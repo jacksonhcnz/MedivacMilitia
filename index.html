@@ -1445,7 +1445,17 @@ function clearChars(){for(const c of chars){c.root.parent&&c.root.parent.remove(
 function startMission(i){initAudio();mi=i;M=MISSIONS[i];TW=null;pmag=6;shMax=10;closeChoice();fadeS.material.opacity=0;applyTOD(M.tod);missionMode(M);clearChars();score=0;lives=M.tower?3:5;combo=0;shots=0;hits=0;saved=0;dist=M.start;stopIdx=0;mode='move';speed=0;invuln=0;finishT=0;state='play';ui.visible=false;
   if(M.tower){startTower();applyMeta()}shieldHP=shMax;shieldBroken=0;armMax=3;armP=armMax;Object.assign(WEAP.pistol,{auto:0,rate:.12,dmg:1});for(const g of [...vrGuns,deskGun])setWeapon(g,TW&&TW.startW||'pistol');const F=fr(dist);rig.rotation.y=Math.atan2(-F.T.x,-F.T.z);
   hudDirty=true;timerShown=-1;showMsg(M.tower?'TOWER RUN':'MISSION '+(i+1),M.tower?'MEDIC '+TW.recruit.n+' · '+lives+' LIVES'+(TW.startK?' · FROM FLOOR '+(TW.startK+1):''):M.name,2.2);setTimeout(()=>{if(state==='play'&&mode==='move')showMsg('DEPLOY!',M.brief,2.4)},2200);setDesk(!inXR());updateMenuPanels()}
-function spawnChar(ch,F,pos,t,bossB){const c=makeChar(ch,bossB);const [x,z,pop,y=0]=pos;const p=wpos(F,x,z,y);c.root.position.copy(p);
+// street missions: enemies must be able to see you, and can't shoot through cover
+const losRay=new THREE.Raycaster();
+function laneLOS(a,b){const dir=b.clone().sub(a),L=dir.length();if(L<2.5)return true;losRay.set(a,dir.normalize());losRay.far=L-2.2;return !losRay.intersectObjects(solids,false).length}
+const _bb=new THREE.Box3();
+function inSolid(q){for(const s of solids){if(!s.userData.bb){s.updateWorldMatrix(true,false);s.userData.bb=new THREE.Box3().setFromObject(s).expandByScalar(.25)}const b=s.userData.bb;if(b.containsPoint(V1.set(q.x,q.y+.3,q.z))||b.containsPoint(V1.set(q.x,q.y+1.2,q.z)))return true}return false}
+const UBC=[];for(const dt of [0,-.8,-1.6,-2.4,-3.2,.8,1.6])for(const dr of [0,.6,-.6,1.2,-1.2,1.8,-1.8,2.4,-2.4,3,-3,3.6,-3.6,4.5,-4.5,5.5,-5.5])if(dt||dr)UBC.push([dt,dr]);UBC.sort((a,b)=>Math.hypot(a[0]*1.3,a[1])-Math.hypot(b[0]*1.3,b[1]));
+const dRay=new THREE.Raycaster();
+function onFloor(q,hi){if(!hi)return true;dRay.set(V1.set(q.x,q.y+.6,q.z),V2.set(0,-1,0));dRay.far=1;return dRay.intersectObjects(solids,false).length>0}
+function unblock(F,p){const eye=F.P.clone().setY(F.P.y+1.5),hi=p.y>F.P.y+2,ok=q=>laneLOS(q.clone().setY(q.y+1.55),eye)&&!inSolid(q)&&onFloor(q,hi);if(ok(p))return;
+  for(const [dt,dr] of UBC){const q=p.clone().addScaledVector(F.T,dt).addScaledVector(F.R,dr);if(ok(q)){p.copy(q);window.mmMoved=(window.mmMoved||0)+1;return}}}
+function spawnChar(ch,F,pos,t,bossB){const c=makeChar(ch,bossB);const [x,z,pop,y=0]=pos;const p=wpos(F,x,z,y);if(!TW&&M.theme&&pop!=='fly'&&!c.fly)unblock(F,p);c.root.position.copy(p);
   if(pop==='up')c.hidden.set(0,-1.95,0);else if(pop==='fly'){c.hidden.copy(F.T).multiplyScalar(14).add(V1.set(0,12,0))}else{if(pop==='shaft')c.hidden.set(0,-10,0);else if(pop==='door'||pop==='doorL')c.hidden.copy(F.R).multiplyScalar(pop==='door'?1.5:-1.5).addScaledVector(F.T,1.0);else if(pop==='back')c.hidden.copy(F.T).multiplyScalar(1.3);else{const dir=pop==='left'?-1:1;c.hidden.copy(F.R).multiplyScalar(-dir*.95)}}
   c.pivot.position.copy(c.hidden);c.body.rotation.y=Math.atan2(F.P.x-p.x,F.P.z-p.z);c.delay=t;c.aim=(c.T.aim||2.5)*aimMul();c.root.visible=false;c.F=F;c.base=p.clone();actors.add(c.root);chars.push(c);return c}
 function makeBarricade(F){const g0=new THREE.Group();const g=new THREE.Group();g.scale.set(1.35,1.2,1);g0.add(g);const m=mat(0x2b8a92);B(g,1.7,.95,.12,m,0,.475,0);B(g,1.72,.12,.16,mat(0xff6a2b),0,.95,0);for(let i=0;i<5;i++)B(g,.18,.5,.13,mat(i%2?0x1a1a1a:0xffc21a),-.64+i*.32,.45,-.01);
@@ -1492,7 +1502,7 @@ function playerHit(force){if(dbgGod)return;if(invuln>0&&!force)return;if(TW&&TW.
     if(armP<=0)dropArmour();else showMsg('ARMOUR HIT',armP+' plate'+(armP>1?'s':'')+' left',.8,'#5af07a');return}
   if(TW&&TW.lucky&&lives<=1){TW.lucky=false;invuln=1.5;sfx.clang();showMsg('LUCKY!','That one should have dropped you',1.3,'#ffc21a');hudDirty=true;return}invuln=.9;lives--;combo=0;stopDamage=true;hudDirty=true;sfx.hurt();vign.material.opacity=.55;
   for(const g of vrGuns)g.src?.gamepad?.hapticActuators?.[0]?.pulse?.(1,180);if(lives<=0)finish(false)}
-function enemyAttack(c){const T=c.T;if(TW&&M.tower&&!towerLOS(V1.copy(c.root.position).setY(c.root.position.y+1.4),camera.getWorldPosition(V2)))return;
+function enemyAttack(c){const T=c.T;if(!TW&&M.theme&&!c.fly&&!laneLOS(c.root.position.clone().setY(c.root.position.y+1.5),camera.getWorldPosition(new THREE.Vector3())))return;if(TW&&M.tower&&!towerLOS(V1.copy(c.root.position).setY(c.root.position.y+1.4),camera.getWorldPosition(V2)))return;
   if(T.nade||c.boss==='bomber'){const from=c.hand?c.hand.getWorldPosition(new THREE.Vector3()):c.root.position.clone().setY(2);throwNade(c,from);if(c.boss==='bomber')setTimeout(()=>{if(!c.done&&state==='play')throwNade(c,from)},350);return}
   sfx.enemy();c.muzzle.getWorldPosition(efl.position);efl.visible=true;eflT=.07;const head=camera.getWorldPosition(new THREE.Vector3());
   const willHit=c.danger||Math.random()<(T.hit||.5)+Math.min(.45,Math.max(0,exposedT-3)*.12);
