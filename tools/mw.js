@@ -11,19 +11,21 @@ const ROUTE4=[[-10.0,0.2],[-8.7,0.2],[-7.0,0.2],[-5.2,0.2],[-3.5,0.4],[-1.8,0.8]
 const ROUTE5=[[-10.0,1.0],[-8.7,1.6],[-7.0,2.4],[-5.3,3.1],[-3.5,3.6],[-1.8,3.7],[-0.1,3.7],[1.6,3.4],[3.3,3.1],[5.0,3.0],[6.7,2.9],[8.2,2.4],[9.6,1.5],[11.0,0.5],[12.3,0.3],[13.7,1.0],[15.2,1.9],[16.7,2.8],[18.3,3.4],[19.8,4.0],[21.1,5.1],[21.8,6.6],[22.2,8.4],[22.9,10.0],[24.0,11.4],[25.6,12.6],[27.3,13.5],[29.0,14.3],[30.8,15.1],[32.3,15.4],[33.8,14.5],[34.4,13.1],[35.2,11.9],[36.4,11.2],[38.0,11.0],[39.7,11.1],[41.5,11.2],[43.2,11.3],[44.9,11.3],[46.6,10.9],[48.3,10.5],[50.1,10.3],[52.0,10.5],[53.8,11.1],[55.6,11.4],[57.3,11.2],[59.0,10.9],[60.8,10.9],[62.5,10.9],[64.2,10.7],[65.9,10.1],[67.6,9.4],[69.3,9.0],[71.0,8.8],[72.8,8.8],[74.5,8.7],[76.2,8.7],[77.7,8.3],[78.7,7.5],[79.2,6.2],[79.3,4.5],[79.7,3.0],[80.7,1.9],[82.2,1.3],[83.9,1.3],[85.6,1.7],[87.3,2.2],[89.0,2.7],[90.8,3.0],[92.5,3.1],[94.2,3.1],[95.9,3.1],[97.6,3.1],[99.3,3.1],[101.0,3.1],[102.8,3.1],[104.5,3.1],[106.2,3.1],[107.9,3.2],[109.4,3.6],[110.8,4.4],[112.1,5.3],[113.5,6.2],[115.1,6.3],[116.2,5.6],[116.8,4.4],[117.3,2.9],[118.1,1.8],[119.5,1.2],[121.2,1.0],[122.9,1.0],[124.1,0.8],[124.1,0.2]];
 
 // Mission 1 follows a hand-drawn route [s,x]: sampled every .25 m of rail distance d, sidestep after each fight stop
-function routeBuild(M){let R=M.route.map(p=>p.slice());{let im=0;R.forEach((p,i)=>{if(p[0]>R[im][0])im=i});R=R.slice(0,im+1)}M.rStop={};
-  for(const s0 of M.stopS){const i=R.findIndex(p=>p[0]>=s0);if(i<1)continue;const a=R[i-1],b=R[i],u=(s0-a[0])/(b[0]-a[0]||1),x0=a[1]+(b[1]-a[1])*u;
-    const xs=M.stopX&&M.stopX[s0]!==undefined?M.stopX[s0]:x0,ah=R.find(p=>p[0]>=s0+6),sd=M.stopSide&&M.stopSide[s0]?M.stopSide[s0]:ah&&ah[1]>xs+.4?1:-1,x1=xs+sd*1.9;let j=i;while(j<R.length&&R[j][0]<s0+4.5)j++;R.splice(i,j-i,[s0,xs,1],[s0+1.1,x1],[s0+2.6,x1])}
-  const S=[R[0][0]],X=[R[0][1]];let d=0,next=.25;
-  for(let k=1;k<R.length;k++){const a=R[k-1],b=R[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(next<=d+L){const u=(next-d)/L;S.push(a[0]+(b[0]-a[0])*u);X.push(a[1]+(b[1]-a[1])*u);next+=.25}d+=L;if(b[2])M.rStop[b[0]]=M.start+d}
-  M.rS=S;M.rX=X;if(M.stopObjs&&M.endD!==undefined){M.stopObjs.forEach((st,j)=>{const v=M.rStop[M.stopS[j]];if(v!==undefined)st.d=v-.01});M.endD=dOfS(M,MEND)-.5}}
-function routeAt(M,d){const f=Math.max(0,(d-M.start)/.25),i=Math.min(M.rS.length-2,f|0),u=Math.min(1,f-i);return[M.rS[i]+(M.rS[i+1]-M.rS[i])*u,M.rX[i]+(M.rX[i+1]-M.rX[i])*u]}
+function routeBuild(M){let R=M.route.map(p=>p.slice());{let im=0;R.forEach((p,i)=>{if(p[0]>R[im][0])im=i});R=R.slice(0,im+1)}if(M.rCut!==undefined)R=R.filter(p=>p[0]<=M.rCut);M.rStop={};M.rStopJ={};
+  for(const s0 of M.stopS){if(M.rCut!==undefined&&s0>M.rCut-4)continue;const i=R.findIndex(p=>p[0]>=s0);if(i<1)continue;const a=R[i-1],b=R[i],u=(s0-a[0])/(b[0]-a[0]||1),x0=a[1]+(b[1]-a[1])*u;
+    const xs=M.stopX&&M.stopX[s0]!==undefined?M.stopX[s0]:x0,ah=R.find(p=>p[0]>=s0+6),sd=M.stopSide&&M.stopSide[s0]?M.stopSide[s0]:ah&&ah[1]>xs+.4?1:-1,x1=xs+sd*1.9;let j=i;while(j<R.length&&R[j][0]<s0+4.5)j++;R.splice(i,j-i,[s0,xs,M.stopS.indexOf(s0)+1],[s0+1.1,x1],[s0+2.6,x1])}
+  if(M.rTail)R=R.concat(M.rTail.map(p=>p.slice()));
+  {let yw=0;for(const p of R){if(p[3]===undefined||p[3]===null)p[3]=yw;yw=p[3]}}
+  const S=[R[0][0]],X=[R[0][1]],Y=[R[0][3]],FX=[!!R[0][4]];let d=0,next=.25;
+  for(let k=1;k<R.length;k++){const a=R[k-1],b=R[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let dy=b[3]-a[3];while(next<=d+L){const u=(next-d)/L;S.push(a[0]+(b[0]-a[0])*u);X.push(a[1]+(b[1]-a[1])*u);Y.push(a[3]+dy*u);FX.push(!!(a[4]&&b[4]));next+=.25}d+=L;if(b[2]){M.rStop[b[0]]=M.start+d;M.rStopJ[b[2]-1]=M.start+d}}
+  M.rS=S;M.rX=X;M.rY=Y;M.rFix=FX;M.rLen=M.start+d;if(M.stopObjs&&M.endD!==undefined){M.stopObjs.forEach((st,j)=>{const v=M.rStopJ[j];if(v!==undefined)st.d=v-.01});M.endD=M.rTail?M.rLen-.3:dOfS(M,MEND)-.5}}
+function routeAt(M,d){const f=Math.max(0,(d-M.start)/.25),i=Math.min(M.rS.length-2,f|0),u=Math.min(1,f-i);return[M.rS[i]+(M.rS[i+1]-M.rS[i])*u,M.rX[i]+(M.rX[i+1]-M.rX[i])*u,M.rY?M.rY[i]+(M.rY[i+1]-M.rY[i])*u:0]}
 const dOfS=(M,s)=>{const k=M.rS.findIndex(v=>v>=s);return M.start+(k<0?M.rS.length-1:k)*.25};
 function nudge(M,W){const bx=W.boxes.filter(b=>b.max.x>M.ox-4&&b.min.x<M.ox+24),S=M.rS,X=M.rX,n=S.length,roof=M.theme==='roof',RS=[[-30,30],[36,62],[68,96],[102,180]],XM={motel:13,skyway:15.6,market:15.2,roof:20.4,plaza:16.5}[M.theme]||13;
   const hitB=(s,x)=>{const px=M.ox+x,pz=-s,y=laneY(M,s);if(roof&&!RS.some(([a,b])=>s>a+.6&&s<b-.6))return Math.abs(x)>.7?{min:{x:px+x},max:{x:px+x}}:null;for(const b of bx)if(px>b.min.x-.42&&px<b.max.x+.42&&pz>b.min.z-.42&&pz<b.max.z+.42&&b.max.y>y+.3&&b.min.y<y+1.8)return b;return null};
   const hitB2=(s,x)=>{const px=M.ox+x,pz=-s,y=laneY(M,s);for(const b of bx)if(!W.pcb.has(b)&&px>b.min.x-.42&&px<b.max.x+.42&&pz>b.min.z-.42&&pz<b.max.z+.42&&b.max.y>y+.3&&b.min.y<y+1.8)return b;return null};
-  const lock=i=>M.stopObjs.some(st=>Math.abs(M.start+i*.25-st.d)<.6);
-  if(!M.cutSet){M.stopX=M.stopX||{};let mv=false;for(const st of M.stopObjs){const s0=M.stopS[M.stopObjs.indexOf(st)],x0=routeAt(M,st.d)[1],free=x=>x>-2.2&&x<XM&&!hitB2(s0,x)&&!hitB2(s0-.6,x);
+  const lock=i=>(M.rFix&&M.rFix[i])||M.stopObjs.some(st=>Math.abs(M.start+i*.25-st.d)<.6);
+  if(!M.cutSet&&!M.rTail){M.stopX=M.stopX||{};let mv=false;for(const st of M.stopObjs){const s0=M.stopS[M.stopObjs.indexOf(st)],x0=routeAt(M,st.d)[1],free=x=>x>-2.2&&x<XM&&!hitB2(s0,x)&&!hitB2(s0-.6,x);
       if(!free(x0)||bx.some(b=>{const px=M.ox+x0;return px>b.min.x-.3&&px<b.max.x+.3&&-b.max.z<s0+1.9&&-b.min.z>s0+.7&&b.max.y>laneY(M,s0)+.3&&!W.pcb.has(b)})){
         for(let k=1;k<=25;k++){let f=null;for(const sg of [1,-1]){const x=x0+sg*k*.2;if(free(x)&&!bx.some(b=>{const px=M.ox+x;return px>b.min.x-.4&&px<b.max.x+.4&&-b.max.z<s0+1.9&&-b.min.z>s0+.7&&b.max.y>laneY(M,s0)+.3&&!W.pcb.has(b)})){f=x;break}}if(f!==null){M.stopX[s0]=f;mv=true;break}}}}
     M.stopSide=M.stopSide||{};for(let j=0;j<M.stopObjs.length;j++){const s0=M.stopS[j],xs=M.stopX[s0]!==undefined?M.stopX[s0]:routeAt(M,M.stopObjs[j].d)[1],cur=Math.sign(routeAt(M,M.stopObjs[j].d+2)[1]-xs)||-1;
@@ -53,7 +55,8 @@ function roofY(s){const R=[[-30,30,22],[36,62,24],[68,96,23],[102,180,26]];if(s<
 const laneY=(M,s)=>M.theme==='roof'?roofY(s):(MY[M.theme]||0);
 function laneOff(M,s){const K=M.knots;if(K){if(s<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++){const [b,xb]=K[i];if(s<=b){const [a,xa]=K[i-1],u=(s-a)/(b-a);return xa+(xb-xa)*u*u*(3-2*u)}}return K[K.length-1][1]}for(const s0 of M.stopS){const t=s-s0;if(t<0||t>5.2)continue;const sm=u=>u*u*(3-2*u);return t<1.1?-1.9*sm(t/1.1):t<2.5?-1.9:-1.9*(1-sm((t-2.5)/2.7))}return 0}
 const MT=new THREE.Vector3(0,0,-1),MR=new THREE.Vector3(1,0,0);
-function missionFrame(M,d){if(M.rS){const [s,x]=routeAt(M,d);return{P:new THREE.Vector3(M.ox+x,laneY(M,s),-s),T:MT.clone(),R:MR.clone()}}const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
+function yawFrame(P,y){return{P,T:new THREE.Vector3(-Math.sin(y),0,-Math.cos(y)),R:new THREE.Vector3(Math.cos(y),0,-Math.sin(y))}}
+function missionFrame(M,d){if(M.rS){const [s,x,y]=routeAt(M,d);return y?yawFrame(new THREE.Vector3(M.ox+x,laneY(M,s),-s),y):{P:new THREE.Vector3(M.ox+x,laneY(M,s),-s),T:MT.clone(),R:MR.clone()}}const s=d,P=new THREE.Vector3(M.ox+laneOff(M,s),laneY(M,s),-s);return{P,T:MT.clone(),R:MR.clone()}}
 // lane transform for the shared encounter layouts: push everything right of the rail with clearance
 const HW={car2:1.1,stall:1.35,hut:1.1,hvac:1.35,vent:.75,truck:1.35,works:.9,van:1.1,vend:.55,crate:.7,car:2.85,pillar:.45,stack:1.3,barrier:1.5,perch:1.6,sofa:.8,fridge:.4,cart:.55};
 function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]==='car');const roof=theme==='roof',RM=roof?{pillar:'hut',stack:'hvac',crate:'vent',car:'hvac',barrier:'vent'}:theme==='market'?{pillar:'stall',stack:'stall',barrier:'stall'}:{pillar:'van',stack:'truck',crate:'car2',barrier:'car2'};const out=cv.map(([t,x,z,h])=>{t=RM[t]||t;let nx=6.5+x*.85;const hw=HW[t]||1;if(nx-hw<1.3)nx=1.3+hw;moved.push([x,z,nx-x]);return[t,nx,z,h]});
@@ -61,9 +64,54 @@ function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]=
   return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=roof?null:cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c){const k=cv.indexOf(c),cx=out[k][1],sd=p[0]<c[1]?-1:1;q[0]=Math.max(1.3,cx+sd*3.15);q[1]=p[1]+.3;q[2]=sd<0?'left':'right'}
     const pl=cv.find(c=>c[0]==='pillar'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(pl&&p[2]!=='up'){const k=cv.indexOf(pl);q[0]=out[k][1]+Math.sign(p[0]-pl[1]||1)*1.45}
     const st_=cv.find(c=>c[0]==='stack'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(st_)q[3]=3.05;return q})}}
-function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];if(i<5){M.noCut=true;M.route=[ROUTE1,ROUTE2,ROUTE3,ROUTE4,ROUTE5][i];routeBuild(M);M.endD=dOfS(M,MEND)-.5}
+
+// ---------------- Mission 1: the Dune Rest Motel rescue ----------------
+// Street fight, in through room 4's door, clear it, through the connecting door into room 5, find the wounded guest,
+// then carry them back out to the medivac and hold the evac while they're loaded.
+// Rooms: ground floor x 15..24, room 4 s 20.6..27, room 5 s 27..33.4. Front doors at s 23 and 31 (between walkway posts).
+const PI2=Math.PI/2;
+function motelPlan(M){M.rooms=true;M.stopS=[14,23,28.2,6];M.rCut=20.8;
+  M.rTail=[[22.0,11.4,0,-.7,1],[23.0,13.5,0,-PI2,1],[23.0,15.9,2,-PI2,1],
+    [23.0,18.1,0,-PI2,1],[23.6,21.0,0,-.6,1],[24.6,21.35,0,0,1],[26.0,21.35,0,0,1],[27.0,21.35,0,0,1],[28.2,21.35,3,0,1],
+    [29.6,20.0,0,.9,1],[30.4,17.4,0,PI2,1],[30.9,16.2,0,PI2,1],[31.0,14.4,0,PI2,1],[30.8,13.2,0,2.0,1],
+    [29.6,11.6,0,2.8],[26.5,10.4,0,Math.PI],[21.5,9.2,0,Math.PI],[16,6.6,0,Math.PI],[11.5,4.6,0,Math.PI],[8.6,3.8,0,1.4],[6,3.6,4,0],[5.6,3.6,0,0]]}
+function motelStops(M){const [s0,A,B,E]=M.stopObjs;
+  // room 4: frame at the doorway facing into the room (+x). x = along the room (toward lower s), z = depth into the room
+  A.s=23;A.ef={x:15.9,s:23,yaw:-PI2};A.cv=[];A.time=26;A.msg=['ROOM 4','Clear it'];
+  A.sp=[{ch:'g',pos:[-2.6,5.6,'up'],t:.5},{ch:'g',pos:[1.3,5.3,'back'],t:1.4},{ch:'G',pos:[-.3,6.8,'left'],t:2.4},{ch:'r',pos:[-3.5,5.4,'doorL'],t:4.6}];
+  // room 5: through the connecting door, facing along the room (+s)
+  B.s=28.2;B.ef={x:21.35,s:28.2,yaw:0};B.cv=[];B.time=28;B.msg=['ROOM 5','Find the wounded guest'];B.rescueFind=true;
+  B.sp=[{ch:'g',pos:[-5.1,3.9,'up'],t:.6},{ch:'h',pos:[-.4,4.1,'door'],t:1.6},{ch:'g',pos:[1.85,2.4,'up'],t:2.4},{ch:'g',pos:[-1.75,4.4,'up'],t:3.4},{ch:'r',pos:[-5,1.0,'left'],t:5}];
+  E.s=6;E.cv=[];if(E.boss)E.boss.cv=[];E.msg=['DEFEND THE EVAC','Hold them off while the casualty is loaded']}
+function motelRooms(M,G,W){const list=W.solids,y0=0;
+  const box=(w,h,d,m,x,y,s,solid=true,ry=0)=>{const me=new THREE.Mesh(bg(w,h,d),m);me.position.set(M.ox+x,y0+y,-s);me.rotation.y=ry;me.castShadow=me.receiveShadow=true;G.add(me);if(solid)list.push(me);return me};
+  const wall=mat(0xd8c8a8),trim=mat(0x2b8a92),carpetA=mat(0x7a3a4a),carpetB=mat(0x3a5a6a),tile=mat(0xe8e6de),wood=mat(0x6a4a2a),dark=mat(0x24262a),sheet=mat(0xe8e4da),pil=mat(0xf4f0e6),curt=mat(0x2b8a92),glass=new THREE.MeshLambertMaterial({color:0x9ac8d8,transparent:true,opacity:.35});
+  const X0=15,X1=24,SA=20.6,SM=27,SB_=33.4,H=3.05;
+  // floors + ceilings
+  box(X1-X0,.04,SM-SA,carpetA,(X0+X1)/2,.02,(SA+SM)/2,false);box(X1-X0,.04,SB_-SM,carpetB,(X0+X1)/2,.02,(SM+SB_)/2,false);box(X1-X0,.1,SB_-SA,mat(0xe8e0cc),(X0+X1)/2,H,(SA+SB_)/2,false);
+  // end walls, back wall, partition with connecting door (x 20.8..21.9)
+  for(const sx of [SA,SB_])box(X1-X0,H,.16,wall,(X0+X1)/2,H/2,sx);box(.16,H,SB_-SA,wall,X1-.08,H/2,(SA+SB_)/2);
+  box(20.8-X0,H,.14,wall,(X0+20.8)/2,H/2,SM);box(X1-21.9,H,.14,wall,(21.9+X1)/2,H/2,SM);box(1.1,H-2.1,.14,wall,21.35,2.1+(H-2.1)/2,SM);box(1.2,2.12,.06,trim,21.35,1.06,SM-.06,false);
+  // front wall with doors at s 23 and 31, and a window in each room
+  const front=[[SA,22.5],[23.5,25.0],[26.4,SM],[SM,28.0],[29.4,30.5],[31.5,SB_]];for(const [a,b] of front)box(.16,H,b-a,wall,X0+.08,H/2,(a+b)/2);
+  for(const [a,b] of [[25.0,26.4],[28.0,29.4]]){box(.16,.9,b-a,wall,X0+.08,.45,(a+b)/2);box(.16,.75,b-a,wall,X0+.08,H-.375,(a+b)/2);box(.04,1.4,b-a,glass,X0+.08,1.6,(a+b)/2,false);box(.06,1.6,.5,curt,X0+.25,1.5,a+.25,false);box(.06,1.6,.5,curt,X0+.25,1.5,b-.25,false)}
+  for(const ds of [23,31]){box(.16,H-2.15,1,wall,X0+.08,2.15+(H-2.15)/2,ds);box(.2,2.2,.08,trim,X0+.08,1.1,ds-.54,false);box(.2,2.2,.08,trim,X0+.08,1.1,ds+.54,false);box(.06,2.1,.9,mat(0xc8b088),X0+.55,1.05,ds+.5,false,-1.1)}
+  // room 4: bed against the partition, bathroom in the near corner, dresser + TV on the back wall, armchair by the window
+  const bed=(x,s,carp)=>{box(2.0,.45,2.2,wood,x,.25,s);box(1.9,.18,2.1,sheet,x,.55,s,false);box(1.6,.14,.45,pil,x,.7,s+.75,false);box(2.0,1.1,.12,wood,x,.55,s+1.1)};
+  bed(19.8,25.6);box(.5,.55,.45,wood,18.5,.28,26.5);box(.18,.2,.18,glow('#ffd890'),18.5,.7,26.5,false);
+  box(.12,H,.6,tile,21.8,H/2,20.9);box(.12,H,.5,tile,21.8,H/2,22.35);box(.12,H-2.1,.9,tile,21.8,2.1+(H-2.1)/2,21.65,false);box(X1-21.8,H,.12,tile,(21.8+X1)/2,H/2,22.6);box(.7,.45,.55,tile,23.3,.22,21.1);
+  box(.5,.85,1.5,wood,X1-.35,.43,24.6);box(.08,.55,.9,dark,X1-.55,1.18,24.6);box(.06,.5,.84,glow('#2a6a9a'),X1-.6,1.18,24.6,false);
+  box(.9,.5,.85,mat(0x5a6a3a),16.0,.25,21.4);box(.9,.6,.2,mat(0x5a6a3a),16.0,.7,21.0);
+  // room 5: bed with the wounded guest, bathroom at the far corner, table and chairs
+  bed(18.0,32.2);box(1.2,.75,.8,wood,23.2,.38,29.8);for(const dz of [-.55,.55])box(.45,.45,.45,dark,22.4,.23,29.8+dz);
+  box(.12,H,.5,tile,21.8,H/2,31.65);box(.12,H,.6,tile,21.8,H/2,33.1);box(.12,H-2.1,.9,tile,21.8,2.1+(H-2.1)/2,32.35,false);box(X1-21.8,H,.12,tile,(21.8+X1)/2,H/2,31.4);box(.7,.45,.55,tile,23.3,.22,32.9);
+  box(.5,.85,1.3,wood,15.5,.43,33.0);box(.18,.3,.18,glow('#ffd890'),15.5,1.0,33.0,false);
+  // the casualty on the bed (hidden when the stretcher team takes them)
+  {const g=new THREE.Group();g.position.set(M.ox+18.0,y0+.64,-31.9);const B_=(w,h,d,m,x,y,z)=>{const me=new THREE.Mesh(bg(w,h,d),m);me.position.set(x,y,z);me.castShadow=true;g.add(me)};
+   B_(.5,.22,1.25,mat(0x3a5a8a),0,.11,.2);B_(.42,.2,.5,mat(0x2a3a4a),0,.1,-.6);B_(.24,.22,.24,mat(0xc08a6a),0,.13,.68);B_(.3,.06,.3,mat(0xe8e4da),.05,.25,.25);B_(.12,.04,.4,mat(0xd8402a),-.08,.24,.1);G.add(g);M.casG=g}}
+function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];if(i===0)motelPlan(M);if(i<5){M.noCut=true;M.route=[ROUTE1,ROUTE2,ROUTE3,ROUTE4,ROUTE5][i];routeBuild(M);M.endD=M.rTail?M.rLen-.3:dOfS(M,MEND)-.5}
   const P2=PERCH.map(p=>[M.theme==='roof'?23.6:Math.max(3,6.5+p[0]*.85),p[1],p[2]]);M.perch=P2;
-  M.stopObjs.forEach((st,j)=>{st.s=M.stopS[j]-.01;st.d=M.rS?M.rStop[M.stopS[j]]-.01:st.s;
+  M.stopObjs.forEach((st,j)=>{st.s=M.stopS[j]-.01;st.d=M.rS?M.rStopJ[j]-.01:st.s;
     if(st.boss){const lb=laneLayout(st.boss.cv,st.boss.slots,M.theme);st.boss.cv=lb.cv;st.boss.slots=lb.slots;st.cv=lb.cv;st.boss.d=st.d;
       if(st.boss.b==='perch'){st.cv=st.cv.filter(c=>c[0]!=='perch').concat(P2.map(p=>['perch',p[0],p[1],p[2]]));st.boss.cv=st.cv}}
     if(st.boss&&!st.boss.pos&&st.boss.b!=='perch')st.boss.pos=st.boss.b==='flyer'?[7,16,'fly',6]:[7,16.5,'up'];
@@ -72,7 +120,7 @@ function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=
       for(const s of st.sp){const p=s.pos;if(p[2]==='fly'){s.pos=[6.5+p[0]*.85,p[1],'fly',p[3]];continue}
         const m=map.get(p.join());if(m){s.pos=m;continue}const pi=PERCH.findIndex(q=>Math.abs(q[0]-p[0])<.01&&Math.abs(q[1]+.25-p[1])<.01);if(pi>=0){s.pos=[P2[pi][0],p[1],p[2],p[3]];continue}
         s.pos=[Math.max(1.3,6.5+p[0]*.85),p[1],p[2],p[3]]}}
-    if(M.theme==='roof'){const dy=z=>roofY(st.s+z)-roofY(st.s);for(const s of st.sp||[])if(!((s.pos[3]||0)>=5))s.pos=[s.pos[0],s.pos[1],s.pos[2],(s.pos[3]||0)+dy(s.pos[1])];if(st.boss){st.boss.slots=st.boss.slots.map(q=>[q[0],q[1],q[2],(q[3]||0)+dy(q[1])])}}})})}
+    if(M.theme==='roof'){const dy=z=>roofY(st.s+z)-roofY(st.s);for(const s of st.sp||[])if(!((s.pos[3]||0)>=5))s.pos=[s.pos[0],s.pos[1],s.pos[2],(s.pos[3]||0)+dy(s.pos[1])];if(st.boss){st.boss.slots=st.boss.slots.map(q=>[q[0],q[1],q[2],(q[3]||0)+dy(q[1])])}}});if(M.rooms)motelStops(M)})}
 // ---- shared prop builders (static-batched) ----
 const L0=(M,x,s,y=0,ry=0)=>mtx(null,M.ox+x,y,-s,ry);
 function sbCar(M,x,s,y,ry,col,wreck){const b=L0(M,x,s,y,ry).multiply(new THREE.Matrix4().makeScale(1.25,1.25,1.25)),cm=mat(col),dk=mat(0x151618);
@@ -197,13 +245,13 @@ function buildMW0(M){seed=MSEED[M.theme]||seed;M.vi=0;M.vbb=[];const ORIG={sbCar
     for(let s=-20;s<160;s+=rnd(6,12))if(!nearStop(s)){const p=[-6-rnd(0,6),s];SB.add(new THREE.IcosahedronGeometry(1,0),mat(pick([0x8a8a4a,0x9a8a5a])),L0(M,p[0],p[1],.2,rand()*3))}
     for(let s=-10;s<150;s+=4)sbox(null,.1,1.2,.1,mat(0x6a5a4a),M.ox-3.4,.6,-s);sbox(null,.05,.05,160,mat(0x6a5a4a),M.ox-3.4,1.05,-70);
     // two-storey motel on the far side with an upper walkway at the encounter height
-    {const mt=new THREE.MeshLambertMaterial({map:motelTex()});SB.add(boxG(9,6.2,70,4,3.1,0,0),mt,L0(M,19.5,30,3.1,0));sbox(L0(M,15,30),.25,.25,70,mat(0x6a6e72),0,3.0,0);
+    {const mt=new THREE.MeshLambertMaterial({map:motelTex()});if(M.rooms){SB.add(boxG(9,3.1,70,4,3.1,0,0),mt,L0(M,19.5,30,4.65,0));SB.add(boxG(9,3.1,25.6,4,3.1,0,0),mt,L0(M,19.5,7.8,1.55,0));SB.add(boxG(9,3.1,31.6,4,3.1,0,0),mt,L0(M,19.5,49.2,1.55,0))}else SB.add(boxG(9,6.2,70,4,3.1,0,0),mt,L0(M,19.5,30,3.1,0));sbox(L0(M,15,30),.25,.25,70,mat(0x6a6e72),0,3.0,0);
       sbox(L0(M,14.6,30),1.8,.2,70,mat(0x2b8a92),0,2.95,0);for(let s=-3;s<66;s+=4)sbox(L0(M,13.8,s),.2,3,.2,mat(0x6a6e72),0,1.5,0);sbox(L0(M,13.8,30),.08,1,70,mat(0x6a6e72),0,3.55,0);
       SB.add(planeA(9,2.2,MOTEL),atlasMat,L0(M,13.5,8,8.2,-Math.PI/2));for(let s=0;s<62;s+=7){if(zone(s+2))continue;sbVend(M,14.2,s+2,0,-Math.PI/2);sbCar(M,11.6,s+4.5,0,0,pick(cars))}}
     for(let s=70;s<150;s+=rnd(10,16))sbBlock(M,18,26,s,s+10,4,9);
     for(let s=-5;s<150;s+=rnd(6,10))if(!zone(s))sbCar(M,rnd(3.6,8),s,0,rand()<.5?Math.PI/2:-Math.PI/2,pick(cars),rand()<.3);
     {const st=[64,95,124];for(const s of st){sbStall(M,rnd(12,15),s,0,-Math.PI/2,true);sbVend(M,16,s+3,0,-Math.PI/2)}}
-    squadScene(M,2,3);squadScene(M,38,9)}
+    squadScene(M,2,3);if(!M.rooms)squadScene(M,38,9)}
   else if(t==='skyway'){ground(-.03,0x6a6a6a);const dy=Y;
     sbox(null,21,1.6,240,mat(0x9a968c),M.ox+7,dy-.8,-70);road(-3,17,dy);walk(-3,-1.2,dy,0x8a8a82);
     for(const x of [-3.15,17.15]){sbox(null,.4,1.1,240,mat(0xb8b2a8),M.ox+x,dy+.55,-70);sbox(null,.42,.1,240,mat(0x6a6e72),M.ox+x,dy+1.12,-70)}
@@ -246,7 +294,7 @@ function buildMW0(M){seed=MSEED[M.theme]||seed;M.vi=0;M.vbb=[];const ORIG={sbCar
     sbBlock(M,-30,-9,-30,170,20,70);sbBlock(M,44,70,-30,170,30,100);
     {const b=L0(M,14,215);SB.add(boxG(50,40,50,6,6),MW.shop,mtx(b,0,20,0));SB.add(boxG(34,220,34,6,6),MW.facs[0],mtx(b,0,150,0));SB.add(boxG(52,10,52,6,6),MW.acc[0],mtx(b,0,105,0));SB.add(planeA(28,7,TOWER),atlasMat,mtx(b,0,48,25.2))}
     squadScene(M,2,4);squadScene(M,38,12);sbCarrier(M,24,-4,0,.3);sbCarrier(M,14,-20,0,-.2)}
-  stops.forEach((s,j)=>playerCover(M,s,M.rS?routeAt(M,M.stopObjs[j].d)[1]:0));
+  stops.forEach((s,j)=>{if(!M.stopObjs[j].ef)playerCover(M,s,M.rS?routeAt(M,M.stopObjs[j].d)[1]:0)});if(M.rooms)motelRooms(M,G,W);
   // encounter cover from the layouts, already in the scene before you arrive
   for(const st of M.stopObjs){const F=missionFrame(M,st.d),F0={P:new THREE.Vector3(M.ox,laneY(M,st.s),-st.s),T:F.T,R:F.R};const pz=st.cv.filter(c=>c[0]==='perch').map(c=>c[2]);
     if(pz.length){const gs=[];for(const z of pz.sort((a,b)=>a-b)){const g=gs[gs.length-1];if(g&&z-g[1]<3.5)g[1]=z;else gs.push([z,z])}for(const [z0,z1] of gs)walkway(M,st.s,z0,z1,st.cv.find(c=>c[0]==='perch')[3]||7)}
