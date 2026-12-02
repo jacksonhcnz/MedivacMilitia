@@ -13,27 +13,35 @@ const ROUTE5=[[-10.0,1.0],[-8.7,1.6],[-7.0,2.4],[-5.3,3.1],[-3.5,3.6],[-1.8,3.7]
 // Mission 1 follows a hand-drawn route [s,x]: sampled every .25 m of rail distance d, sidestep after each fight stop
 function routeBuild(M){let R=M.route.map(p=>p.slice());{let im=0;R.forEach((p,i)=>{if(p[0]>R[im][0])im=i});R=R.slice(0,im+1)}M.rStop={};
   for(const s0 of M.stopS){const i=R.findIndex(p=>p[0]>=s0);if(i<1)continue;const a=R[i-1],b=R[i],u=(s0-a[0])/(b[0]-a[0]||1),x0=a[1]+(b[1]-a[1])*u;
-    const ah=R.find(p=>p[0]>=s0+6),sd=ah&&ah[1]>x0+.4?1:-1,x1=x0+sd*1.9;let j=i;while(j<R.length&&R[j][0]<s0+4.5)j++;R.splice(i,j-i,[s0,x0,1],[s0+1.1,x1],[s0+2.6,x1])}
+    const xs=M.stopX&&M.stopX[s0]!==undefined?M.stopX[s0]:x0,ah=R.find(p=>p[0]>=s0+6),sd=M.stopSide&&M.stopSide[s0]?M.stopSide[s0]:ah&&ah[1]>xs+.4?1:-1,x1=xs+sd*1.9;let j=i;while(j<R.length&&R[j][0]<s0+4.5)j++;R.splice(i,j-i,[s0,xs,1],[s0+1.1,x1],[s0+2.6,x1])}
   const S=[R[0][0]],X=[R[0][1]];let d=0,next=.25;
   for(let k=1;k<R.length;k++){const a=R[k-1],b=R[k],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(next<=d+L){const u=(next-d)/L;S.push(a[0]+(b[0]-a[0])*u);X.push(a[1]+(b[1]-a[1])*u);next+=.25}d+=L;if(b[2])M.rStop[b[0]]=M.start+d}
-  M.rS=S;M.rX=X}
+  M.rS=S;M.rX=X;if(M.stopObjs&&M.endD!==undefined){M.stopObjs.forEach((st,j)=>{const v=M.rStop[M.stopS[j]];if(v!==undefined)st.d=v-.01});M.endD=dOfS(M,MEND)-.5}}
 function routeAt(M,d){const f=Math.max(0,(d-M.start)/.25),i=Math.min(M.rS.length-2,f|0),u=Math.min(1,f-i);return[M.rS[i]+(M.rS[i+1]-M.rS[i])*u,M.rX[i]+(M.rX[i+1]-M.rX[i])*u]}
 const dOfS=(M,s)=>{const k=M.rS.findIndex(v=>v>=s);return M.start+(k<0?M.rS.length-1:k)*.25};
-function nudge(M,W){const bx=W.boxes.filter(b=>b.max.x>M.ox-4&&b.min.x<M.ox+24),S=M.rS,X=M.rX,n=S.length,roof=M.theme==='roof',RS=[[-30,30],[36,62],[68,96],[102,180]],XM={motel:13,skyway:15.6,market:13.5,roof:20.4,plaza:16.5}[M.theme]||13;
-  const hitB=(s,x)=>{const px=M.ox+x,pz=-s,y=laneY(M,s);if(roof&&!RS.some(([a,b])=>s>a+.6&&s<b-.6))return Math.abs(x)>.7?{min:{x:px+x},max:{x:px+x}}:null;for(const b of bx)if(px>b.min.x-.55&&px<b.max.x+.55&&pz>b.min.z-.55&&pz<b.max.z+.55&&b.max.y>y+.3&&b.min.y<y+1.8)return b;return null};
+function nudge(M,W){const bx=W.boxes.filter(b=>b.max.x>M.ox-4&&b.min.x<M.ox+24),S=M.rS,X=M.rX,n=S.length,roof=M.theme==='roof',RS=[[-30,30],[36,62],[68,96],[102,180]],XM={motel:13,skyway:15.6,market:15.2,roof:20.4,plaza:16.5}[M.theme]||13;
+  const hitB=(s,x)=>{const px=M.ox+x,pz=-s,y=laneY(M,s);if(roof&&!RS.some(([a,b])=>s>a+.6&&s<b-.6))return Math.abs(x)>.7?{min:{x:px+x},max:{x:px+x}}:null;for(const b of bx)if(px>b.min.x-.42&&px<b.max.x+.42&&pz>b.min.z-.42&&pz<b.max.z+.42&&b.max.y>y+.3&&b.min.y<y+1.8)return b;return null};
+  const hitB2=(s,x)=>{const px=M.ox+x,pz=-s,y=laneY(M,s);for(const b of bx)if(!W.pcb.has(b)&&px>b.min.x-.42&&px<b.max.x+.42&&pz>b.min.z-.42&&pz<b.max.z+.42&&b.max.y>y+.3&&b.min.y<y+1.8)return b;return null};
   const lock=i=>M.stopObjs.some(st=>Math.abs(M.start+i*.25-st.d)<.6);
+  if(!M.cutSet){M.stopX=M.stopX||{};let mv=false;for(const st of M.stopObjs){const s0=M.stopS[M.stopObjs.indexOf(st)],x0=routeAt(M,st.d)[1],free=x=>x>-2.2&&x<XM&&!hitB2(s0,x)&&!hitB2(s0-.6,x);
+      if(!free(x0)||bx.some(b=>{const px=M.ox+x0;return px>b.min.x-.3&&px<b.max.x+.3&&-b.max.z<s0+1.9&&-b.min.z>s0+.7&&b.max.y>laneY(M,s0)+.3&&!W.pcb.has(b)})){
+        for(let k=1;k<=25;k++){let f=null;for(const sg of [1,-1]){const x=x0+sg*k*.2;if(free(x)&&!bx.some(b=>{const px=M.ox+x;return px>b.min.x-.4&&px<b.max.x+.4&&-b.max.z<s0+1.9&&-b.min.z>s0+.7&&b.max.y>laneY(M,s0)+.3&&!W.pcb.has(b)})){f=x;break}}if(f!==null){M.stopX[s0]=f;mv=true;break}}}}
+    M.stopSide=M.stopSide||{};for(let j=0;j<M.stopObjs.length;j++){const s0=M.stopS[j],xs=M.stopX[s0]!==undefined?M.stopX[s0]:routeAt(M,M.stopObjs[j].d)[1],cur=Math.sign(routeAt(M,M.stopObjs[j].d+2)[1]-xs)||-1;
+      const clr=sd=>{const x=xs+sd*1.9;if(x<-2.2||x>XM+1.2)return false;for(let q=s0+.9;q<=s0+3.2;q+=.3)if(hitB2(q,x))return false;return true};
+      if(!clr(cur)&&clr(-cur)){M.stopSide[s0]=-cur;mv=true}}
+    if(mv){M.bad=new Set([-1]);return}}
   if(!M.cutSet){M.bad=new Set();for(let i=0;i<n;i++){if(lock(i)||!hitB(S[i],X[i]))continue;let ok=false;for(let k=1;k<=8&&!ok;k++)for(const sg of [1,-1])if(!hitB(S[i],X[i]+sg*k*.2)){ok=true;break}
     if(!ok){const px=M.ox+X[i],pz=-S[i];for(const [vk,b] of M.vbb)if(px>b.min.x-.6&&px<b.max.x+.6&&pz>b.min.z-.6&&pz<b.max.z+.6)M.bad.add(vk)}}if(M.bad.size)return}
   // pick a clear lateral offset per sample with a smoothness cost (Viterbi over offsets -4..4 m)
-  const OF=[];for(let k=-20;k<=20;k++)OF.push(k*.2);const NO=OF.length,X0=X.slice(),S0_=S.slice(),C=[],BP=[],NS_=[],NX_=[];
+  const OF=[],AX=[];for(const ax of [0,1])for(let k=-25;k<=25;k++){if(ax&&!k)continue;OF.push(k*.2);AX.push(ax)}const NO=OF.length,X0=X.slice(),S0_=S.slice(),C=[],BP=[],NS_=[],NX_=[];
   for(let i=0;i<n;i++){const a=Math.max(0,i-4),b=Math.min(n-1,i+4),ts=S0_[b]-S0_[a],tx=X0[b]-X0[a],l=Math.hypot(ts,tx)||1;NS_.push(-tx/l);NX_.push(ts/l)}
-  const ps=(i,o)=>S0_[i]+o*NS_[i],px_=(i,o)=>X0[i]+o*NX_[i];
-  const ok=(i,o)=>{const x=px_(i,o);return x>-2.2&&x<XM&&!hitB(ps(i,o),x)};
+  const ps=(i,j)=>S0_[i]+(AX[j]?0:OF[j]*NS_[i]),px_=(i,j)=>X0[i]+(AX[j]?OF[j]:OF[j]*NX_[i]);
+  const ok=(i,j)=>{const x=px_(i,j);return x>-2.2&&x<XM&&!hitB(ps(i,j),x)};
   for(let i=0;i<n;i++){const lk=lock(i),c=new Float64Array(NO),bp=new Int16Array(NO);
-    for(let j=0;j<NO;j++){const o=OF[j];let u=(lk&&o!==0)?1e6:Math.abs(o)+(ok(i,o)?0:1000);
-      if(i){let best=1e18,bj=0;const ds0=S0_[i]-S0_[i-1],dx0=X0[i]-X0[i-1];for(let k=0;k<NO;k++){const es=ps(i,o)-ps(i-1,OF[k])-ds0,ex=px_(i,o)-px_(i-1,OF[k])-dx0,v=C[i-1][k]+10*(es*es+ex*ex);if(v<best){best=v;bj=k}}u+=best;bp[j]=bj}c[j]=u}C.push(c);BP.push(bp)}
+    for(let j=0;j<NO;j++){const o=OF[j];let u=(lk&&o!==0)?1e6:Math.abs(o)+(ok(i,j)?0:1000);
+      if(i){let best=1e18,bj=0;const ds0=S0_[i]-S0_[i-1],dx0=X0[i]-X0[i-1];const pi=ps(i,j),xi=px_(i,j);for(let k=0;k<NO;k++){const es=pi-ps(i-1,k)-ds0,ex=xi-px_(i-1,k)-dx0,v=C[i-1][k]+10*(es*es+ex*ex);if(v<best){best=v;bj=k}}u+=best;bp[j]=bj}c[j]=u}C.push(c);BP.push(bp)}
   let j=0;{let best=1e18;for(let k=0;k<NO;k++)if(C[n-1][k]<best){best=C[n-1][k];j=k}}
-  M.rBlocked=0;for(let i=n-1;i>=0;i--){const o=OF[j];S[i]=ps(i,o);X[i]=px_(i,o);if(!ok(i,o)&&!lock(i))M.rBlocked++;j=BP[i][j]}
+  M.rBlocked=0;for(let i=n-1;i>=0;i--){S[i]=ps(i,j);X[i]=px_(i,j);if(!ok(i,j)&&!lock(i)){M.rBlocked++;(M.rBL=M.rBL||[]).push([+S[i].toFixed(1),+X[i].toFixed(1)])}j=BP[i][j]}
   for(let it=0;it<3;it++){const Y=X.slice();for(let i=2;i<n-2;i++){if(lock(i))continue;const v=(Y[i-2]+Y[i-1]+Y[i]+Y[i+1]+Y[i+2])/5;if(!hitB(S[i],v))X[i]=v}}
   // short cover pauses where the route tucks in behind something
   const P=[];let last=-99;for(let i=0;i<n;i++){const d=M.start+i*.25;if(d-last<7||d<M.start+4||d>M.endD-4||M.stopObjs.some(st=>d>st.d-4&&d<st.d+5))continue;const px=M.ox+X[i];
@@ -53,7 +61,7 @@ function laneLayout(cv,slots,theme){const moved=[];const cars=cv.filter(c=>c[0]=
   return{cv:out,slots:slots.map(p=>{const q=[...p];q[0]=Math.max(1.2,p[0]+mv(p[0],p[1]));const c=roof?null:cars.find(c=>Math.abs(c[1]-p[0])<3&&p[1]>c[2]&&p[1]-c[2]<1.6);if(c){const k=cv.indexOf(c),cx=out[k][1],sd=p[0]<c[1]?-1:1;q[0]=Math.max(1.3,cx+sd*3.15);q[1]=p[1]+.3;q[2]=sd<0?'left':'right'}
     const pl=cv.find(c=>c[0]==='pillar'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(pl&&p[2]!=='up'){const k=cv.indexOf(pl);q[0]=out[k][1]+Math.sign(p[0]-pl[1]||1)*1.45}
     const st_=cv.find(c=>c[0]==='stack'&&Math.hypot(c[1]-p[0],c[2]-p[1])<1.6);if(st_)q[3]=3.05;return q})}}
-function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];if(i<5){M.route=[ROUTE1,ROUTE2,ROUTE3,ROUTE4,ROUTE5][i];routeBuild(M);M.endD=dOfS(M,MEND)-.5}
+function setupMissionLanes(){MISSIONS.forEach((M,i)=>{if(M.tower)return;M.theme=MTHEME[i];M.ox=6000*(i+1);M.start=-8;M.endD=MEND;M.stopS=[...MSTOP,MBOSS];if(i<5){M.noCut=true;M.route=[ROUTE1,ROUTE2,ROUTE3,ROUTE4,ROUTE5][i];routeBuild(M);M.endD=dOfS(M,MEND)-.5}
   const P2=PERCH.map(p=>[M.theme==='roof'?23.6:Math.max(3,6.5+p[0]*.85),p[1],p[2]]);M.perch=P2;
   M.stopObjs.forEach((st,j)=>{st.s=M.stopS[j]-.01;st.d=M.rS?M.rStop[M.stopS[j]]-.01:st.s;
     if(st.boss){const lb=laneLayout(st.boss.cv,st.boss.slots,M.theme);st.boss.cv=lb.cv;st.boss.slots=lb.slots;st.cv=lb.cv;st.boss.d=st.d;
@@ -120,7 +128,7 @@ function sbCasualty(M,x,s,y,ry){const b=L0(M,x,s,y,ry);sbox(b,.6,.1,2,mat(0xd840
 function squadScene(M,s,side){const x=side;sbCarrier(M,x+5,s,laneY(M,s),0);sbMedic(M,x+2.6,s-3,laneY(M,s),Math.PI/2,'stand');sbCasualty(M,x+2.2,s+1.5,laneY(M,s),0);sbMedic(M,x+3.1,s+1.5,laneY(M,s),-Math.PI/2,'kneel');sbMedic(M,x+7.6,s+.5,laneY(M,s),-Math.PI/2,'stand')}
 // the player's own cover at each stop: built into the scene, never pops in
 function playerCover(M,s,px=0){const y=laneY(M,s),b=L0(M,px,s+1.3,y),t=M.theme,list=curMW.solids;const box=(w,h,d,m,px,py,pz)=>{const me=new THREE.Mesh(bg(w,h,d),m);me.position.set(px,py,pz);me.castShadow=me.receiveShadow=true;g.add(me);list.push(me)};
-  const g=new THREE.Group();g.position.set(M.ox+px,y,-(s+1.3));curMW.G.add(g);
+  const g=new THREE.Group();g.userData.pc=1;g.position.set(M.ox+px,y,-(s+1.3));curMW.G.add(g);
   if(t==='skyway'){const cm=mat(pick([0xc8402a,0x2a5ab8,0xe8e4da]));box(1.8,.72,.8,cm,0,.5,-.15);box(1.82,.18,.2,mat(0x1a1c1e),0,.26,.28);box(1.4,.2,.6,cm,0,.95,-.3);for(const x of [-.62,.62])box(.32,.12,.04,glow('#fff4d8'),x,.66,.26)}
   else if(t==='plaza'){const cm=mat(pick([0x1c1e22,0xe8e4da,0x2a5ab8]));box(1.8,.72,.8,cm,0,.5,-.15);box(1.82,.18,.2,mat(0x1a1c1e),0,.26,.28);box(1.4,.2,.6,cm,0,.95,-.3);for(const x of [-.62,.62])box(.32,.12,.04,glow('#fff4d8'),x,.66,.26)}
   else if(t==='roof'){box(1.6,1.0,.9,mat(0x9a9a92),0,.5,0);box(1.4,.06,.7,mat(0x3a3a3a),0,1.03,0)}
@@ -173,7 +181,7 @@ function routeCut(M,W,G,fn){return function(...a){const vk=M.vi++,q=[],sv=SB.add
   for(const c of G.children.slice(nC)){c.updateMatrixWorld(true);bb.union(new THREE.Box3().setFromObject(c))}
   const y=laneY(M,-bb.max.z);let cut=false;if(bb.max.y>y+.3&&bb.min.y<y+1.8)for(let i=0;i<M.rS.length;i++){const px=M.ox+M.rX[i],pz=-M.rS[i];if(px>bb.min.x+.3&&px<bb.max.x-.3&&pz>bb.min.z+.3&&pz<bb.max.z-.3){cut=true;break}}
   if(M.cutSet&&M.cutSet.has(vk))cut=true;if(!cut)M.vbb.push([vk,bb]);
-  if(cut){for(const c of G.children.slice(nC))G.remove(c);W.solids.length=nS;M.cut=(M.cut||0)+1}else for(const [g,m,mx] of q)SB.add(g,m,mx)}}
+  if(cut&&!M.noCut){(M.cutL=M.cutL||[]).push([fn.name,+(bb.min.x-M.ox+bb.max.x-M.ox).toFixed(1)/2,+(-(bb.min.z+bb.max.z)/2).toFixed(1)]);}if(M.noCut)cut=false;if(cut){for(const c of G.children.slice(nC))G.remove(c);W.solids.length=nS;M.cut=(M.cut||0)+1}else for(const [g,m,mx] of q)SB.add(g,m,mx)}}
 // fixed per-mission seeds so each street always builds the same way (these match the top-down maps)
 const MSEED={motel:1246131976,skyway:209340969,market:738665517,roof:1827011003,plaza:219245014};
 function buildMissionWorld(M){let W=buildMW0(M);if(M.rS&&M.bad&&M.bad.size&&!M.cutSet){M.cutSet=M.bad;W.G.parent&&W.G.parent.remove(W.G);delete MW[M.theme];routeBuild(M);W=buildMW0(M)}return W}
@@ -244,7 +252,7 @@ function buildMW0(M){seed=MSEED[M.theme]||seed;M.vi=0;M.vbb=[];const ORIG={sbCar
     if(pz.length){const gs=[];for(const z of pz.sort((a,b)=>a-b)){const g=gs[gs.length-1];if(g&&z-g[1]<3.5)g[1]=z;else gs.push([z,z])}for(const [z0,z1] of gs)walkway(M,st.s,z0,z1,st.cv.find(c=>c[0]==='perch')[3]||7)}
     for(const [type,x,z,h] of st.cv){if(type==='perch')continue;const g=makeCover(type,h||3,t==='motel');g.position.copy(wpos(F0,x,z));
     if(t==='roof')g.position.y=laneY(M,st.s+z);g.rotation.y=yawT(F0);G.add(g)}}
-  ({sbCar,sbTruck,sbBus,sbUmb,sbStall,sbWorks}=ORIG);delete SB.add;G.updateMatrixWorld(true);for(const o of G.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material!==hitboxMat)W.boxes.push(new THREE.Box3().setFromObject(m))});(M.rS?nudge:weave)(M,W);SB.flush(G);solids=saveS;return W}
+  ({sbCar,sbTruck,sbBus,sbUmb,sbStall,sbWorks}=ORIG);delete SB.add;G.updateMatrixWorld(true);W.pcb=new Set();for(const o of G.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material!==hitboxMat){const b=new THREE.Box3().setFromObject(m);W.boxes.push(b);if(o.userData.pc)W.pcb.add(b)}});(M.rS?nudge:weave)(M,W);SB.flush(G);solids=saveS;return W}
 function weave(M,W){const bx=W.boxes.filter(b=>b.min.x<M.ox+5.2&&b.max.x>M.ox-4.2),roof=M.theme==='roof',RS=[[-30,30],[36,62],[68,96],[102,180]];
   const hit=(s,x)=>{const y=laneY(M,s),px=M.ox+x,pz=-s;if(roof&&Math.abs(x)>.9&&!RS.some(([a,b])=>s>a+.6&&s<b-.6))return true;for(const b of bx)if(px>b.min.x-.5&&px<b.max.x+.5&&pz>b.min.z-.5&&pz<b.max.z+.5&&b.max.y>y+.3&&b.min.y<y+1.8)return true;return false};
   const clear=(sa,xa,sb,xb)=>{for(let s=sa;s<=sb;s+=.35){const u=(s-sa)/(sb-sa);if(hit(s,xa+(xb-xa)*u*u*(3-2*u)))return false}return true};
